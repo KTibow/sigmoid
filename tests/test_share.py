@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from cdp import Browser, by_text  # noqa: E402
-from test_code import FRAME, generate, hover_nav  # noqa: E402
+from test_code import FRAME, generate  # noqa: E402
 
 BASE = sys.argv[1]
 
@@ -24,13 +24,11 @@ async def main():
         code = await h.eval("document.querySelector('.bottom-bar .live b').textContent")
         print("host is live with code", code)
 
-        # The guest loads it through the menu's code box
+        # The guest taps Code and types the 4 digits: that's all it takes
         await g.goto(BASE + "/")
-        await hover_nav(g)
-        await g.eval("document.querySelector('#nav-code').focus()")
+        await g.click("document.querySelector('nav a[title=Code]')")
+        await g.wait("document.activeElement?.classList.contains('code')", 10)
         await g.type(code)
-        assert await g.eval("document.querySelector('.panel .row button').textContent.trim()") == "Load"
-        await g.click("document.querySelector('.panel .row button')")
         await asyncio.sleep(0.5)
         await g.wait(f"{FRAME}?.title", 40)
         print("guest sees:", await g.eval(f"{FRAME}.title"), "|", await g.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
@@ -51,7 +49,8 @@ async def main():
         assert await g.eval("location.hash.length > 1")
         await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('0 watching')", 20)
         print("host after guest left:", await h.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
-        await hover_nav(g)
+        await g.goto(BASE + "/code")
+        await g.wait("document.querySelector('.gallery')", 10)
         print("guest gallery:", await g.eval("[...document.querySelectorAll('.gallery .title')].map(t => t.textContent)"))
 
         # Join again, then the host stops sharing
