@@ -62,7 +62,7 @@ async def main():
         print("strict origin, GLM:", await p.eval(PROXY % (json.dumps(HC), body("z-ai/glm-5.4"))))
         await p.goto(FULL + "/")
         print("full origin, Claude on Hack Club:", await p.eval(PROXY % (json.dumps(HC), body("anthropic/claude-sonnet-5.5"))))
-        assert not await p.eval("!!document.querySelector('.nav button[title*=\"about:blank\"]')")
+        assert not await p.eval("!!document.querySelector('.hint button')")
 
         # about:blank button
         await p.goto(STRICT + "/")

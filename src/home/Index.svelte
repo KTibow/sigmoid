@@ -127,9 +127,8 @@
   </div>
 {:else}
   <p class="hint">
-    Try the bottom-left menu
     {#if SIGMOID_STRICT && !cloaked}
-      <br /><button onclick={cloak}>Open in about:blank</button>
+      <button onclick={cloak}>Open in about:blank</button>
     {/if}
   </p>
 {/if}
@@ -177,7 +176,6 @@
     text-align: center;
     color: var(--m3c-on-surface-variant);
     > button {
-      margin-top: 0.5rem;
       color: var(--m3c-primary);
     }
   }

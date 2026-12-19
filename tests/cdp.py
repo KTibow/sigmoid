@@ -18,7 +18,8 @@ SHOTS = os.path.join(ROOT, "screenshots")
 
 class Browser:
     def __init__(self, port=9533, name="a", flags=()):
-        self.port = port
+        # CDP_PORT_OFFSET lets two test runs share a machine
+        self.port = port + int(os.environ.get("CDP_PORT_OFFSET", 0))
         self.flags = list(flags)
         self.profile = os.path.join(ROOT, ".scratch", f"profile-{name}")
 

@@ -5,20 +5,20 @@
   import iconStop from '@ktibow/iconset-material-symbols/stop-rounded';
   import iconLive from '@ktibow/iconset-material-symbols/sensors-rounded';
   import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
+  import iconHide from '@ktibow/iconset-material-symbols/tab-inactive-rounded';
   import { Icon, snackbar } from 'm3-svelte';
   import Nav from '/lib/Nav.svelte';
+  import Apps from '/lib/Apps.svelte';
+  import { cloak, cloaked } from '/lib/cloak';
   import ModelPicker from '/lib/ModelPicker.svelte';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
   import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
-  import { getApp, inject, newAppId, saveApp, userdata } from '/lib/apps';
+  import { getApp, inject, newAppId, saveApp } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
   import { host, join, type Room } from '/lib/mp/sigmoid.js';
-  import { installRuntime, withRuntime } from '../runtime';
+  import { bindRoom, installRuntime, withRuntime } from '../runtime';
   import { systemPrompt } from './prompt';
-
-  // The `sigmoid` global apps get (fetch, web, room)
-  installRuntime(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {});
 
   let id: string | undefined = $state();
   let html = $state('');
@@ -48,10 +48,11 @@
     if (hash && hash != id) open(hash);
   };
 
-  // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it changes)
+  // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it
+  // changes). The app's own multiplayer runs in the same room, so one code does both.
   const SHARE = 'sigmoid-share';
   let room: Room | undefined = $state.raw();
-  let starting = $state(false);
+  let starting: Promise<Room> | undefined = $state.raw();
   let viewers = $state(0);
   /** The code of someone else's app being viewed */
   let viewing: string | undefined = $state();
@@ -62,31 +63,41 @@
     room = undefined;
     viewing = undefined;
   };
-  const shareLive = async () => {
-    starting = true;
-    try {
-      const r = (room = await host({ app: SHARE }));
-      r.on('join', (peer) => {
-        viewers = r.peers.length;
-        r.send({ type: 'app', html, prompts: $state.snapshot(prompts) }, peer.id);
-      });
-      r.on('leave', () => (viewers = r.peers.length));
-      r.on('close', () => {
-        if (room == r) room = undefined;
-        viewers = 0;
-      });
-    } catch (e) {
-      snackbar(`Couldn't share: ${errorMessage(e)}`);
-    } finally {
-      starting = false;
-    }
-  };
+  const share = () =>
+    (starting ??= (async () => {
+      try {
+        const r = await host({ app: SHARE });
+        bindRoom(r, () => {});
+        r.on('join', (peer) => {
+          viewers = r.peers.length;
+          r.send({ page: { html, prompts: $state.snapshot(prompts) } }, peer.id);
+        });
+        r.on('leave', () => (viewers = r.peers.length));
+        r.on('close', () => {
+          if (room == r) room = undefined;
+          viewers = 0;
+        });
+        return (room = r);
+      } finally {
+        starting = undefined;
+      }
+    })());
+  const shareLive = () => share().catch((e) => snackbar(`Couldn't share: ${errorMessage(e)}`));
   $effect(() => {
     if (!room?.isHost) return;
     const r = room;
-    const message = { type: 'app', html, prompts: $state.snapshot(prompts) };
+    const message = { page: { html, prompts: $state.snapshot(prompts) } };
     const timer = setTimeout(() => r.peers.length && r.send(message), 300);
     return () => clearTimeout(timer);
+  });
+  // An app asking for its room gets this one, which starts sharing if needed
+  installRuntime({
+    ...(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {}),
+    room: async () => {
+      if (room) return room;
+      if (viewing) throw new Error('Sharing ended');
+      return share();
+    },
   });
 
   const errorMessage = (e: unknown) =>
@@ -99,8 +110,8 @@
     tab = 'output';
     try {
       const r = (room = await join(code, { app: SHARE }));
-      r.on('message', (m) => {
-        if (viewing && !aborter && m?.type == 'app' && typeof m.html == 'string') {
+      bindRoom(r, (m: any) => {
+        if (viewing && !aborter && typeof m?.html == 'string') {
           html = m.html;
           prompts = Array.isArray(m.prompts) ? m.prompts : [];
           joining = false;
@@ -123,6 +134,23 @@
     if (!viewing) return;
     leave();
     save();
+  };
+
+  // The code box joins as soon as it has 4 digits; anything else typed there is a prompt
+  let code = $state('');
+  let promptInput: HTMLTextAreaElement | undefined = $state();
+  const typeCode = () => {
+    code = code.replace(/\D/g, '');
+    if (code.length < 4) return;
+    history.replaceState(null, '', `/code?join=${code}`);
+    view(code);
+    code = '';
+  };
+  const codeKey = (e: KeyboardEvent) => {
+    if (e.key.length != 1 || /\d/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+    prompt += code;
+    code = '';
+    promptInput?.focus();
   };
 
   const joinCode = new URLSearchParams(location.search).get('join');
@@ -203,7 +231,7 @@
         }
       }
       html = clean(full);
-      if (!html) throw new Error("The model didn't write any HTML");
+      if (!html) throw new Error('No HTML');
       prompts = [...prompts, text];
       finished = true;
     } catch (e) {
@@ -215,10 +243,7 @@
       if (id == appId) {
         // An unfinished generation goes back to the last good version, if there was one
         if (!finished && before) html = before;
-        if (html) {
-          save();
-          userdata.sync?.(`apps/${id}`);
-        }
+        if (html) save();
       }
     }
   };
@@ -272,7 +297,7 @@
           ? (thoughts
               .match(/\*\*([^*\n]+)\*\*/g)
               ?.at(-1)
-              ?.slice(2, -2) ?? 'Thinking')
+              ?.slice(2, -2) ?? `Thinking · ${(thoughts.length / 1000).toFixed(1)}k characters`)
           : 'Connecting',
   );
 </script>
@@ -281,9 +306,31 @@
 
 <main>
   {#if tab == 'placeholder'}
-    <p class="placeholder">
-      Describe an app, or <button onclick={() => (tab = 'input')}>write HTML</button>
-    </p>
+    <div class="start">
+      <div class="join">
+        <input
+          class="code"
+          aria-label="Room code"
+          placeholder="Room code"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="4"
+          bind:value={code}
+          oninput={typeCode}
+          onkeydown={codeKey}
+          {@attach (node) => node.focus()}
+        />
+        {#if SIGMOID_STRICT && !cloaked}
+          <button class="icon cloak m3-layer" title="Open in about:blank" onclick={cloak}>
+            <Icon icon={iconHide} />
+          </button>
+        {/if}
+      </div>
+      <Apps />
+      <p class="placeholder">
+        Describe an app, or <button onclick={() => (tab = 'input')}>write HTML</button>
+      </p>
+    </div>
   {:else if tab == 'output'}
     {#if html}
       <!-- svelte-ignore a11y_missing_attribute -->
@@ -315,6 +362,7 @@
     placeholder={html ? 'Change something' : 'Describe an app'}
     rows="1"
     use:resize
+    bind:this={promptInput}
     bind:value={prompt}
     onkeydown={(e) => {
       if (e.key == 'Enter' && !e.shiftKey) {
@@ -341,7 +389,7 @@
       <Icon icon={iconClose} />
     </button>
   {:else if html && tab != 'placeholder'}
-    <button class="pill m3-layer" disabled={starting || Boolean(aborter)} onclick={shareLive}>
+    <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={shareLive}>
       <Icon icon={iconLive} />
       {starting ? 'Starting' : 'Share'}
     </button>
@@ -388,8 +436,50 @@
     flex: 1;
     position: relative;
   }
+  .start {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    padding: 2rem 1rem;
+    overflow-y: auto;
+    > :first-child {
+      margin-top: auto;
+    }
+    > :last-child {
+      margin-bottom: auto;
+    }
+  }
+  .join {
+    position: relative;
+    display: flex;
+    align-self: center;
+    align-items: center;
+    > .cloak {
+      position: absolute;
+      left: calc(100% + 0.5rem);
+    }
+  }
+  .code {
+    @apply --m3-headline-small;
+    width: 9rem;
+    height: 3.5rem;
+    border-radius: var(--m3-shape-full);
+    background-color: var(--m3c-surface-container-highest);
+    text-align: center;
+    letter-spacing: 0.15em;
+    font-variant-numeric: tabular-nums;
+    &::placeholder {
+      @apply --m3-title-medium;
+      letter-spacing: normal;
+      color: var(--m3c-on-surface-variant);
+    }
+    &:focus {
+      outline: solid 2px var(--m3c-primary);
+    }
+  }
   .placeholder {
-    margin: auto;
+    text-align: center;
     color: var(--m3c-on-surface-variant);
     > button {
       color: var(--m3c-primary);
@@ -433,6 +523,8 @@
   .input {
     flex: 1;
     align-self: flex-end;
+    /* Wins over the inline height set while typing; past it, the text scrolls */
+    max-height: 50dvh;
     padding-inline: 1rem;
     resize: none;
     @apply --m3-focus-none;

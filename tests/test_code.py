@@ -1,4 +1,5 @@
-"""Code page: generate + progress, follow-up, sim:// link, HTML edit, save, gallery, reopen, delete, stop.
+"""Code page: generate + progress, follow-up, sim:// link, HTML edit, save, reopen, stop, and the
+start screen (saved apps with delete/undo, code box), plus the Home/Code toggle.
 Usage: uv run --with websockets python tests/test_code.py BASE_URL [mockdir]"""
 
 import asyncio
@@ -43,13 +44,6 @@ async def generate(p, text, timeout=240, shot=None):
         raise TimeoutError("generation didn't finish")
     await asyncio.sleep(0.5)
     return seen
-
-
-async def hover_nav(p):
-    box = await p.eval("(() => { const r = document.querySelector('.nav button[title=\"Apps\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()")
-    await p.send("Input.dispatchMouseEvent", type="mouseMoved", x=box[0], y=box[1])
-    await p.wait("document.querySelector('.nav-root .panel .row')", 5)
-    await asyncio.sleep(0.8)
 
 
 async def main():
@@ -122,23 +116,32 @@ async def main():
             print("reopened:", reopened)
             assert reopened == "Edited by hand"
 
-        # Gallery from the home page
+        # A fresh /code lists saved apps and focuses the code box
         await p.goto(BASE + "/")
-        await hover_nav(p)
+        await p.click("document.querySelector('nav a[title=Code]')")
+        await p.wait("document.querySelector('.start .gallery .tile')", 10)
+        assert await p.eval("location.pathname + location.hash") == "/code"
+        assert await p.eval("document.activeElement.classList.contains('code')")
         tiles = await p.eval("[...document.querySelectorAll('.gallery .tile .title')].map(t => t.textContent)")
         print("gallery:", tiles)
         assert tiles
-        await p.shot("menu-gallery-light")
+        await p.shot("code-start-light")
         await p.theme("dark")
-        await p.shot("menu-gallery-dark")
+        await p.shot("code-start-dark")
         await p.theme("light")
-        await p.click("document.querySelector('.gallery .tile a')")
-        await asyncio.sleep(0.5)
-        await p.wait(f"{FRAME}?.body")
-        print("opened from gallery:", await p.eval("location.pathname + location.hash"), await p.eval(f"{FRAME}.title"))
 
-        # Gallery on the code page, delete + undo
-        await hover_nav(p)
+        # Letters typed in the code box go to the prompt instead
+        await p.key("3", "Digit3", 51)
+        await p.send("Input.dispatchKeyEvent", type="char", text="3")
+        await p.key("d", "KeyD", 68)
+        await p.send("Input.dispatchKeyEvent", type="char", text="d")
+        await asyncio.sleep(0.2)
+        print("code box / prompt after typing '3d':", await p.eval("document.querySelector('.code').value"), "/", await p.eval("document.querySelector('.bottom-bar textarea').value"))
+        assert await p.eval("document.activeElement == document.querySelector('.bottom-bar textarea')")
+        assert await p.eval("document.querySelector('.bottom-bar textarea').value") == "3d"
+        assert await p.eval("document.querySelector('.code').value") == ""
+
+        # Delete + undo
         n = await p.eval("document.querySelectorAll('.gallery .tile').length")
         await p.eval("document.querySelector('.gallery .tile .delete').click()")
         await asyncio.sleep(0.3)
@@ -149,11 +152,18 @@ async def main():
         print("delete/undo tiles:", n, n2, n3)
         assert n2 == n - 1 and n3 == n
 
-        # New app
-        await p.click(by_text(".panel .row button", "New"))
+        # Open one
+        await p.click("document.querySelector('.gallery .tile a')")
+        await p.wait(f"{FRAME}?.body", 10)
+        print("opened from gallery:", await p.eval("location.pathname + location.hash"), await p.eval(f"{FRAME}.title"))
+        assert await p.eval("location.hash.length > 1")
+
+        # The Code toggle starts a new app
+        await p.click("document.querySelector('nav a[title=Code]')")
         await asyncio.sleep(0.5)
         await p.wait("document.querySelector('.placeholder')")
         print("new app:", await p.eval("location.pathname + location.hash"))
+        assert await p.eval("location.hash") == ""
         print("console:", [c for c in p.console if "monoidentity" not in c and "vite" not in c][:5])
 
 
