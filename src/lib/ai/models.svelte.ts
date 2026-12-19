@@ -14,15 +14,42 @@ const config = getStorage('config');
 
 export const catalog: { list?: ModelList; error?: string } = $state({});
 let loading: Promise<unknown> | undefined;
-export const loadModels = () =>
-  (loading ||= fetchModels()
+/** When the list is fetched again: sooner while Hack Club is down */
+let staleAt = 0;
+export const loadModels = () => {
+  if (catalog.list && Date.now() > staleAt) loading = undefined;
+  return (loading ||= fetchModels()
     .then((list) => {
       catalog.list = list;
+      catalog.error = undefined;
+      staleAt = Date.now() + (list.hackclub ? 5 * 60 * 1000 : 45 * 1000);
     })
     .catch((e) => {
       catalog.error = e instanceof Error ? e.message : String(e);
       loading = undefined;
     }));
+};
+
+/** Hack Club said the key is out for today: drop its routes until the list is fetched again */
+export const hackclubCapped = () => {
+  const list = catalog.list;
+  if (!list?.hackclub) return;
+  const models = list.models
+    .map((m) => ({ ...m, routes: m.routes.filter((r) => r.via != 'hackclub') }))
+    .filter((m) => m.routes.length);
+  catalog.list = { hackclub: false, models };
+  staleAt = Date.now() + 5 * 60 * 1000;
+};
+
+/** Why there's no model to use, as the picker says it */
+export const noModel = () =>
+  catalog.error
+    ? 'Models unavailable'
+    : catalog.list
+      ? catalog.list.hackclub
+        ? 'No models'
+        : 'Hack Club is down'
+      : 'Loading';
 
 /** Persisted picker settings */
 export const prefs = {

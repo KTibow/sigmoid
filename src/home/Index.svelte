@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { snackbar, Icon, easeEmphasized } from 'm3-svelte';
+  import { Icon, easeEmphasized } from 'm3-svelte';
   import iconCheck from '@ktibow/iconset-material-symbols/check-rounded';
   import { slide } from 'svelte/transition';
   import Input, { omniContent } from '/lib/chat/Input.svelte';
@@ -13,7 +13,7 @@
   import { cloak, cloaked } from '/lib/cloak';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
-  import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
+  import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
   import type { AssistantMessage, Message } from '/lib/types';
 
   let messages: Message[] = $state([]);
@@ -53,17 +53,17 @@
     );
     aborter = new AbortController();
     const signal = aborter.signal;
-    let reply: AssistantMessage | undefined;
+    // The reply goes in first, so a failure shows under the message that caused it
+    const reply = addMessage({
+      role: 'assistant',
+      text: '',
+      reasoning: '',
+      pending: true,
+    }) as AssistantMessage;
     try {
       await loadModels();
       const model = currentModel({ minContext, useImageInput });
-      if (!catalog.list || !model) throw new Error(catalog.error || 'No models');
-      reply = addMessage({
-        role: 'assistant',
-        text: '',
-        reasoning: '',
-        pending: true,
-      }) as AssistantMessage;
+      if (!catalog.list || !model) throw new Error(noModel());
       const system = allPrompts[selectedPrompt] || undefined;
       for await (const chunk of generate({
         model,
@@ -77,13 +77,9 @@
         else reply.reasoning += chunk.delta;
       }
     } catch (e) {
-      if (!signal.aborted) {
-        const message = e instanceof Error ? e.message : String(e);
-        if (reply) reply.error = message;
-        else snackbar(message);
-      }
+      if (!signal.aborted) reply.error = e instanceof Error ? e.message : String(e);
     } finally {
-      if (reply) reply.pending = false;
+      reply.pending = false;
       aborter = undefined;
     }
   };
@@ -137,7 +133,7 @@
     <Input abort={aborter ? () => aborter?.abort() : undefined} {submit} />
   </div>
 </div>
-<History bind:messages />
+<History bind:messages stop={() => aborter?.abort()} />
 
 <style>
   .chat {

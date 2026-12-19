@@ -136,6 +136,8 @@
   .info {
     @apply --m3-body-small;
     width: 11rem;
+    /* On a phone, whatever's left of the model list */
+    max-width: calc(100dvw - 17rem);
     padding: 0.5rem 0.75rem;
     border-radius: 0.5rem;
     background-color: var(--m3c-surface-container-high);

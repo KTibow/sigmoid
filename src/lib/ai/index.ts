@@ -2,6 +2,7 @@ import { streamHackClub } from './openai';
 import { streamAnthropic } from './anthropic';
 import { errorText, type Chunk, type GenerateOptions, type Turn } from './types';
 import type { Route } from './catalog';
+import { hackclubCapped } from './models.svelte';
 
 export type { Chunk, GenerateOptions, Turn, Part } from './types';
 
@@ -24,7 +25,7 @@ export async function* generate(
   o: GenerateOptions & { hackclub: boolean },
 ): AsyncGenerator<Chunk, void> {
   const opts = { ...o, messages: clean(o.messages) };
-  const routes: (() => AsyncGenerator<Chunk>)[] = [];
+  const routes: { hackclub: boolean; run: () => AsyncGenerator<Chunk> }[] = [];
   // One Hack Club request per model and effort, listing its endpoints in order
   const tries: Route[][] = [];
   const hackclub = o.model.routes.filter((r) => r.via == 'hackclub');
@@ -33,23 +34,27 @@ export async function* generate(
     if (last) last.push(r);
     else tries.push([r]);
   }
-  if (o.hackclub) for (const t of tries) routes.push(() => streamHackClub(opts, t));
+  if (o.hackclub)
+    for (const t of tries) routes.push({ hackclub: true, run: () => streamHackClub(opts, t) });
   if (!SIGMOID_STRICT)
     for (const r of o.model.routes.filter((r) => r.via == 'anthropic'))
-      routes.push(() => streamAnthropic(opts, r));
+      routes.push({ hackclub: false, run: () => streamAnthropic(opts, r) });
   if (!routes.length) throw new Error('Hack Club is down');
 
   for (const [i, route] of routes.entries()) {
+    // Only text counts: a route that fails while still thinking can still fall back
     let started = false;
     try {
-      for await (const chunk of route()) {
-        started = true;
+      for await (const chunk of route.run()) {
+        if (chunk.type == 'text') started = true;
         yield chunk;
       }
+      if (!started) throw new Error('Empty reply');
       return;
     } catch (e) {
       if (o.signal?.aborted) throw e;
       const message = errorText(e instanceof Error ? e.message : e);
+      if (route.hackclub && /spending limit/i.test(message)) hackclubCapped();
       if (started || i == routes.length - 1) throw new Error(message);
       console.warn('Falling back after:', message);
     }

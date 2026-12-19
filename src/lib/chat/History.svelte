@@ -5,7 +5,7 @@
 
   type Conversation = { title: string; messages: Message[] };
 
-  let { messages = $bindable() }: { messages: Message[] } = $props();
+  let { messages = $bindable(), stop }: { messages: Message[]; stop: () => void } = $props();
 
   const userdata = getStorage('userdata');
   const newId = () => Date.now().toString(36);
@@ -58,6 +58,8 @@
     <button
       class="m3-layer"
       onclick={() => {
+        // A reply still coming in stops where it is, as with Stop
+        stop();
         chatId = newId();
         messages = [];
       }}
@@ -69,6 +71,7 @@
         class="m3-layer"
         class:current={id == chatId}
         onclick={() => {
+          stop();
           chatId = id;
           messages = chat.messages;
         }}

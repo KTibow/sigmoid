@@ -7,6 +7,7 @@
     allowed,
     rank,
     currentModel,
+    noModel,
     type Needs,
   } from './ai/models.svelte';
   import type { Model } from './ai/catalog';
@@ -33,16 +34,7 @@
     ),
   );
 
-  const label = (m?: Model) =>
-    m
-      ? m.name
-      : catalog.error
-        ? 'Models unavailable'
-        : catalog.list
-          ? catalog.list.hackclub
-            ? 'No models'
-            : 'Hack Club is down'
-          : 'Loading';
+  const label = (m?: Model) => (m ? m.name : noModel());
 </script>
 
 <div class="controls picker" class:inline style:opacity={choosingSince ? 0 : undefined}>

@@ -13,7 +13,7 @@
   import ModelPicker from '/lib/ModelPicker.svelte';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
-  import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
+  import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
   import { getApp, inject, newAppId, saveApp } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
   import { HOST, host, join, type Room } from '/lib/mp/sigmoid.js';
@@ -257,7 +257,7 @@
     try {
       await loadModels();
       const model = currentModel();
-      if (!catalog.list || !model) throw new Error(catalog.error || 'No models');
+      if (!catalog.list || !model) throw new Error(noModel());
 
       const messages: Turn[] = [];
       if (html) {

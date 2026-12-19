@@ -179,16 +179,24 @@ const variants = (brokie: BrokieModel[], hackclub: boolean): Model[] => {
   return models;
 };
 
+// The last ranking data that loaded, so a failed fetch of it doesn't take Hack Club down
+let lastBrokie: BrokieModel[] | undefined;
 const build = async (): Promise<ModelList> => {
-  const [hackclub, brokie] = await Promise.all([isUp(), getJSON<BrokieModel[]>(BROKIE)]);
-  if (!brokie?.length) return { hackclub: false, models: variants(ANTHROPIC_ONLY, false) };
+  const [hackclub, fetched] = await Promise.all([isUp(), getJSON<BrokieModel[]>(BROKIE)]);
+  const brokie = fetched?.length ? (lastBrokie = fetched) : lastBrokie;
+  if (!brokie) return { hackclub: false, models: variants(ANTHROPIC_ONLY, false) };
   return { hackclub, models: variants(brokie, hackclub) };
 };
 
-let cache: { at: number; list: Promise<ModelList> } | undefined;
+// A list with Hack Club up lasts 5 minutes; down or capped is checked again sooner
+let cache: { at: number; ttl: number; list: Promise<ModelList> } | undefined;
 export default fn(async () => {
-  if (!cache || Date.now() - cache.at > 5 * 60 * 1000) {
-    cache = { at: Date.now(), list: build() };
+  if (!cache || Date.now() - cache.at > cache.ttl) {
+    const c = (cache = { at: Date.now(), ttl: 5 * 60 * 1000, list: build() });
+    c.list.then(
+      (l) => (c.ttl = l.hackclub ? c.ttl : 45 * 1000),
+      () => (c.ttl = 0),
+    );
   }
   return await cache.list;
 });
