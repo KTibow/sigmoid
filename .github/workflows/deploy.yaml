@@ -21,7 +21,6 @@ jobs:
           HACKCLUB_KEY: ${{ secrets.HACKCLUB_KEY }}
           ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
           OBSERVABILITY_URL: ${{ secrets.OBSERVABILITY_URL }}
-          OUTBOUND_AUTH: ${{ secrets.OUTBOUND_AUTH }}
           # Origin(s) of the strict site, comma separated, e.g. https://SIGMOID-STRICT-SITE.web.app
           STRICT_ORIGINS: ${{ secrets.STRICT_ORIGINS }}
       # The project and site ids are kept out of the repo on purpose.
