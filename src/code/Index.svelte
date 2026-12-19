@@ -320,13 +320,13 @@
     }
   };
 
-  // Generated apps call this for sim:// links
+  // Generated apps link to their next page with javascript:gosim(page)
   (window as any).sigmoidSim = (url: string) => {
     if (aborter) return;
     prompt = '';
     submit(url, true);
   };
-  const BOOT = `<script>(()=>{const go=u=>parent.sigmoidSim(String(u).replace(/^sim:\\/\\//,''));window.gosim=go;addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="sim:"]');if(a){e.preventDefault();go(a.getAttribute('href'))}},true)})()<\/script>`;
+  const BOOT = `<script>window.gosim=u=>parent.sigmoidSim(String(u))<\/script>`;
 
   const show = (iframe: HTMLIFrameElement) => {
     $effect(() => {

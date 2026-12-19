@@ -1,4 +1,4 @@
-"""Code page: generate + progress, follow-up, sim:// link, HTML edit, save, reopen, stop, and the
+"""Code page: generate + progress, follow-up, gosim link, HTML edit, save, reopen, stop, and the
 start screen (saved apps with delete/undo, code box), plus the Home/Code toggle.
 Usage: uv run --with websockets python tests/test_code.py BASE_URL [mockdir]"""
 
@@ -78,12 +78,12 @@ async def main():
             assert msgs[1]["content"] == "[Prompt omitted]" and msgs[-1]["content"] == "Follow up: make it v2"
             assert await p.eval(f"{FRAME}.title") == "Mock counter v2"
 
-            # sim:// link in the app
-            await p.eval(f"{FRAME}.querySelector('a[href^=\"sim:\"]').click()")
+            # gosim link in the app
+            await p.eval(f"{FRAME}.querySelector('a[href^=\"javascript:gosim\"]').click()")
             await p.wait("document.querySelector('.progress')", 10)
             await p.wait(IDLE, 60)
             await asyncio.sleep(0.5)
-            print("after sim link:", last_request()["body"]["messages"][-1]["content"], "->", await p.eval(f"{FRAME}.title"))
+            print("after gosim link:", last_request()["body"]["messages"][-1]["content"], "->", await p.eval(f"{FRAME}.title"))
             assert await p.eval(f"{FRAME}.title") == "Mock about page"
 
             # Stop halfway: the last good version comes back

@@ -19,7 +19,7 @@ HTML = """```html
 <!doctype html><html><head><title>Mock counter</title></head>
 <body style="font-family:sans-serif"><h1 id="t">Counter</h1>
 <button id="b" onclick="n.textContent=++window.c">Add</button> <span id="n">0</span>
-<a href="sim://about">About</a>
+<a href="javascript:gosim('about')">About</a>
 <script>window.c=0</script></body></html>
 ```"""
 

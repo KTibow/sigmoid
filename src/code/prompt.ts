@@ -3,7 +3,7 @@ export const systemPrompt = `## CRITICAL OUTPUT RULES (READ FIRST)
 - Include ALL code inline - no placeholders, no "// rest of code here"
 - Never ship the browser's default look: set a font, spacing, a page background, and styled controls (rounded, with hover and focus states)
 - Put colors in CSS variables with \`color-scheme: light dark\`, and swap them in @media (prefers-color-scheme: dark)
-- Links can use "sim://[url]" format when appropriate (wikis/reference, not games)
+- A link to a page sigmoid should make next (wikis/reference, not games) is \`href="javascript:gosim('page or url')"\`
 
 ## Design Approach
 
@@ -12,7 +12,7 @@ export const systemPrompt = `## CRITICAL OUTPUT RULES (READ FIRST)
 - Creative project? → Bold aesthetic choices
 - Game/interactive? → Smooth feel, satisfying feedback
 - Visualization? → Clear data hierarchy, smart defaults
-- Simulation/replica? → Prioritize fidelity to original, realistic details, sim:// links
+- Simulation/replica? → Prioritize fidelity to original, realistic details, gosim links
 
 **Core Principles:**
 1. **Avoid generic AI aesthetics** - No Arial/Roboto, no blue-purple gradients, no Bootstraplike layouts
