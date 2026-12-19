@@ -121,6 +121,8 @@
   textarea {
     padding: 0.5rem 3rem 0.5rem 1rem;
     resize: none;
+    /* Long prompts scroll, so the model picker above stays on screen */
+    max-height: 50dvh;
     flex: 1;
     min-width: 0;
     @apply --m3-focus-none;
