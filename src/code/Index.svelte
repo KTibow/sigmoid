@@ -374,46 +374,53 @@
       window.addEventListener('keydown', keydown);
       return () => window.removeEventListener('keydown', keydown);
     }}></textarea>
-  {#if viewing}
-    <span class="live">{room ? `Viewing ${viewing}` : 'Sharing ended'}</span>
-    <button class="pill m3-layer" disabled={!html} onclick={own}>Save</button>
-  {:else if room}
-    <span class="live" title="Others can load this with the code">
-      <Icon icon={iconLive} />
-      <b>{room.code}</b> · {viewers} watching
-    </span>
-    <button class="icon m3-layer" title="Stop sharing" onclick={leave}>
-      <Icon icon={iconClose} />
-    </button>
-  {:else if html && tab != 'placeholder'}
-    <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={shareLive}>
-      <Icon icon={iconLive} />
-      {starting ? 'Starting' : 'Share'}
-    </button>
-  {/if}
-  <div class="segments">
-    <button
-      class="m3-layer"
-      title="App"
-      disabled={tab != 'input'}
-      onclick={() => (tab = html || viewing ? 'output' : 'placeholder')}
-    >
-      <Icon icon={iconDashboard} />
-    </button>
-    <button class="m3-layer" title="HTML" disabled={tab == 'input'} onclick={() => (tab = 'input')}>
-      <Icon icon={iconCode} />
-    </button>
+  <div class="controls">
+    {#if viewing}
+      <span class="live">{room ? `Viewing ${viewing}` : 'Sharing ended'}</span>
+      <button class="pill m3-layer" disabled={!html} onclick={own}>Save</button>
+    {:else if room}
+      <span class="live" title="Others can load this with the code">
+        <Icon icon={iconLive} />
+        <b>{room.code}</b> · {viewers} watching
+      </span>
+      <button class="icon m3-layer" title="Stop sharing" onclick={leave}>
+        <Icon icon={iconClose} />
+      </button>
+    {:else if html && tab != 'placeholder'}
+      <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={shareLive}>
+        <Icon icon={iconLive} />
+        {starting ? 'Starting' : 'Share'}
+      </button>
+    {/if}
+    <div class="segments">
+      <button
+        class="m3-layer"
+        title="App"
+        disabled={tab != 'input'}
+        onclick={() => (tab = html || viewing ? 'output' : 'placeholder')}
+      >
+        <Icon icon={iconDashboard} />
+      </button>
+      <button
+        class="m3-layer"
+        title="HTML"
+        disabled={tab == 'input'}
+        onclick={() => (tab = 'input')}
+      >
+        <Icon icon={iconCode} />
+      </button>
+    </div>
+    <ModelPicker inline />
+    {#if aborter}
+      <button class="send m3-layer" title="Stop" onclick={() => aborter?.abort()}>
+        <Icon icon={iconStop} />
+      </button>
+    {:else}
+      <button class="send m3-layer" title="Send" disabled={!prompt.trim()} onclick={handleSubmit}>
+        <Icon icon={iconSend} />
+      </button>
+    {/if}
   </div>
-  <ModelPicker inline />
-  {#if aborter}
-    <button class="send m3-layer" title="Stop" onclick={() => aborter?.abort()}>
-      <Icon icon={iconStop} />
-    </button>
-  {:else}
-    <button class="send m3-layer" title="Send" disabled={!prompt.trim()} onclick={handleSubmit}>
-      <Icon icon={iconSend} />
-    </button>
-  {/if}
 </div>
 
 <style>
@@ -500,11 +507,20 @@
 
   .bottom-bar {
     display: flex;
+    /* On a phone the controls drop to a second row rather than squeezing the prompt */
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     background-color: var(--m3c-surface-container-low);
   }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+  }
   .input {
-    flex: 1;
+    flex: 1 1 12rem;
     align-self: flex-end;
     /* Wins over the inline height set while typing; past it, the text scrolls */
     max-height: 50dvh;

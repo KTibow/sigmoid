@@ -56,6 +56,15 @@ async def main():
         await p.send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
         await asyncio.sleep(0.8)
         await p.shot("rooms-code-start-mobile-dark")
+        # An open app, then sharing it: the controls wrap below the prompt
+        await p.click("document.querySelector('.gallery .tile a')")
+        await p.wait("!document.querySelector('.gallery')")
+        await asyncio.sleep(1)
+        await p.shot("rooms-app-mobile-dark")
+        await p.click("[...document.querySelectorAll('.bottom-bar button')].find(b => b.textContent.includes('Share'))")
+        await p.wait("document.querySelector('.bottom-bar .live')", 30)
+        await asyncio.sleep(0.5)
+        await p.shot("rooms-sharing-mobile-dark")
         await p.send("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
 
         await p.goto(BASE + "/")
