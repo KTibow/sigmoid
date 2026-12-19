@@ -98,8 +98,8 @@
     height: 3rem;
     padding-inline: 1rem;
     border-radius: var(--m3-shape-full);
-    background-color: --translucent(var(--m3c-surface-container-lowest), 0.5);
-    color: var(--m3c-on-surface-variant);
+    background-color: var(--m3c-secondary-container);
+    color: var(--m3c-on-secondary-container);
     transition: var(--m3-easing-fast);
   }
   .chats:hover > span {
@@ -132,9 +132,11 @@
     border-radius: 0.5rem;
     overflow: hidden;
     text-overflow: ellipsis;
-    background-color: var(--m3c-surface-container-lowest);
+    background-color: var(--m3c-surface-container-high);
+    color: var(--m3c-on-surface);
     &.current {
-      color: var(--m3c-primary);
+      background-color: var(--m3c-secondary-container);
+      color: var(--m3c-on-secondary-container);
     }
   }
 </style>

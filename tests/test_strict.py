@@ -7,7 +7,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from cdp import Browser, Page  # noqa: E402
+from cdp import Browser, Page, by_text  # noqa: E402
 from test_chat import ask  # noqa: E402
 
 STRICT, FULL, MOCK = sys.argv[1:4]
@@ -34,17 +34,22 @@ async def main():
         await p.goto(STRICT + "/")
         await p.wait("document.querySelector('.picker .chooser span')?.textContent != 'Loading'")
         print("default model:", await p.eval("document.querySelector('.picker .chooser span').textContent"))
-        await p.click("document.querySelector('.picker .chooser')")
-        await p.wait("document.querySelector('.picker .row')")
-        await p.eval("document.querySelector('.picker .show-all')?.click()")
-        rows = await p.eval("[...document.querySelectorAll('.picker .row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim())")
+        await p.mouse_click("document.querySelector('.picker .chooser')")
+        await p.wait("document.querySelector('.popup-models .model')")
+        await asyncio.sleep(0.7)
+        await p.click(by_text(".popup-filters label", "Show all") + ".querySelector('input')")
+        await asyncio.sleep(0.2)
+        rows = await p.eval("[...document.querySelectorAll('.popup-models .model')].map(r => r.innerText.replace(/\\s+/g, ' ').trim())")
         print("models:", len(rows), rows[:5])
         assert rows and all("GLM" in r for r in rows)
-        assert not await p.eval("!!document.querySelector('.picker .expensive')")
-        print("footer:", await p.eval("document.querySelector('.picker .footer').innerText"))
-        await p.click("document.querySelector('.picker .info-button')")
+        assert not await p.eval(f"!!{by_text('.popup-filters label', 'Expensive')}")
+        await p.click("document.querySelector('.popup-filters label[title=\"About these models\"] input')")
+        await asyncio.sleep(0.2)
+        print("info:", await p.eval("document.querySelector('.popup-filters .info').innerText"))
         await p.shot("strict-picker")
-        await p.click("document.querySelector('.picker .chooser')")
+        await p.send("Input.dispatchMouseEvent", type="mousePressed", x=300, y=300, button="left", clickCount=1)
+        await p.send("Input.dispatchMouseEvent", type="mouseReleased", x=300, y=300, button="left", clickCount=1)
+        await asyncio.sleep(0.8)
 
         reply = await ask(p, "hello from strict")
         with open(os.path.join(MOCK, "requests.jsonl")) as f:

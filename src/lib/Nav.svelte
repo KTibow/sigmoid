@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Icon, snackbar } from 'm3-svelte';
-  import iconAdd from '@ktibow/iconset-material-symbols/add-rounded';
-  import iconApps from '@ktibow/iconset-material-symbols/apps';
+  import iconMore from '@ktibow/iconset-material-symbols/more-horiz';
   import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
   import iconHide from '@ktibow/iconset-material-symbols/tab-inactive-rounded';
   import { listApps, deleteApp, saveApp, getApp } from './apps';
@@ -38,8 +37,11 @@
     snackbar(`Deleted "${app.title}"`, { Undo: () => saveApp(id, app) });
   };
 
-  const load = () => {
-    if (/^\d{4}$/.test(code)) location.href = `/code?join=${code}`;
+  // One box: empty makes a new app, four digits load someone else's
+  let digits = $derived(code.trim());
+  const go = () => {
+    if (!digits) location.href = '/code';
+    else if (/^\d{4}$/.test(digits)) location.href = `/code?join=${digits}`;
   };
 </script>
 
@@ -62,61 +64,8 @@
   onfocusin={() => (focused = true)}
   onfocusout={(e) => !root?.contains(e.relatedTarget as Node) && (focused = false)}
 >
-  {#if open}
-    <div class="panel-space">
-      <div class="panel">
-        <div class="head">
-          <span class="label">Your apps</span>
-          <a class="m3-layer new" href="/code"><Icon icon={iconAdd} />New app</a>
-        </div>
-        {#if apps.length}
-          <div class="gallery">
-            {#each apps as app (app.id)}
-              <div class="tile">
-                <a href="/code#{app.id}" title="Edit {app.title}">
-                  <div class="thumb">
-                    <iframe
-                      srcdoc={app.html}
-                      sandbox=""
-                      loading="lazy"
-                      tabindex="-1"
-                      title={app.title}
-                    ></iframe>
-                  </div>
-                  <span class="title">{app.title}</span>
-                </a>
-                <button class="m3-layer delete" title="Delete" onclick={() => remove(app.id)}>
-                  <Icon icon={iconClose} size={18} />
-                </button>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <p class="empty">Apps you make show up here.</p>
-        {/if}
-        <form
-          class="load"
-          onsubmit={(e) => {
-            e.preventDefault();
-            load();
-          }}
-        >
-          <label for="nav-code">Load someone else's</label>
-          <input
-            id="nav-code"
-            bind:value={code}
-            inputmode="numeric"
-            autocomplete="off"
-            maxlength="4"
-            placeholder="0000"
-          />
-          <button class="m3-layer go" disabled={!/^\d{4}$/.test(code)}>Load</button>
-        </form>
-      </div>
-    </div>
-  {/if}
-  <nav class="nav">
-    <a href="/" class:active={pathname == '/'} title="Chat">
+  {#snippet logo()}
+    <a href="/" class="logo" class:active={pathname == '/'} title="Chat">
       <svg width="1rem" height="1rem" viewBox="0 0 24 24">
         <path
           d="M2.5 19.5h2.5C11 19.5 13 4.5 19 4.5h2.5"
@@ -127,20 +76,69 @@
         />
       </svg>
     </a>
-    <a href="/code" class:active={pathname == '/code'} title="Make an app">
-      <svg width="1rem" height="1rem" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M8.6 17.4 3.2 12l5.4-5.4L10 8l-4 4 4 4zm6.8 0L14 16l4-4-4-4 1.4-1.4 5.4 5.4z" />
-      </svg>
-    </a>
-    <button title="Your apps" class:active={open} onclick={() => (pinned = !pinned)}>
-      <Icon icon={iconApps} size={16} />
+  {/snippet}
+  <nav class="nav">
+    {@render logo()}
+    <button title="Apps" aria-expanded={open} onclick={() => (pinned = !pinned)}>
+      <Icon icon={iconMore} size={20} />
     </button>
-    {#if SIGMOID_STRICT && !cloaked}
-      <button title="Reopen in an about:blank tab" onclick={cloak}>
-        <Icon icon={iconHide} size={16} />
-      </button>
-    {/if}
   </nav>
+  {#if open}
+    <!-- Grows out of the trigger and covers it; the bottom row sits where the trigger was -->
+    <div class="panel">
+      {#if apps.length}
+        <div class="gallery">
+          {#each apps as app (app.id)}
+            <div class="tile">
+              <a href="/code#{app.id}" title="Edit {app.title}">
+                <div class="thumb">
+                  <iframe
+                    srcdoc={app.html}
+                    sandbox=""
+                    loading="lazy"
+                    tabindex="-1"
+                    title={app.title}
+                  ></iframe>
+                </div>
+                <span class="title">{app.title}</span>
+              </a>
+              <button class="m3-layer delete" title="Delete" onclick={() => remove(app.id)}>
+                <Icon icon={iconClose} size={18} />
+              </button>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="empty">No apps yet</p>
+      {/if}
+      <form
+        class="row"
+        onsubmit={(e) => {
+          e.preventDefault();
+          go();
+        }}
+      >
+        {@render logo()}
+        <input
+          id="nav-code"
+          aria-label="Code to load"
+          bind:value={code}
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="4"
+          placeholder="Code"
+        />
+        <button class="m3-layer go" disabled={Boolean(digits) && !/^\d{4}$/.test(digits)}>
+          {digits ? 'Load' : 'New'}
+        </button>
+        {#if SIGMOID_STRICT && !cloaked}
+          <button type="button" class="m3-layer hide" title="Open in about:blank" onclick={cloak}>
+            <Icon icon={iconHide} size={20} />
+          </button>
+        {/if}
+      </form>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -160,20 +158,20 @@
   .nav {
     display: flex;
     height: 3rem;
+    padding-inline: 0.75rem 0.5rem;
+    gap: 0.25rem;
     background-color: --translucent(var(--m3c-surface-container-lowest), 0.5);
     border-radius: var(--m3-shape-full);
     color: var(--m3c-on-surface-variant);
+    > button {
+      display: flex;
+      align-items: center;
+    }
   }
-  .nav > :is(a, button) {
+  .logo {
     display: flex;
     align-items: center;
-    padding-inline: 0.25rem;
-    &:first-child {
-      padding-inline-start: 0.75rem;
-    }
-    &:last-child {
-      padding-inline-end: 0.75rem;
-    }
+    color: var(--m3c-on-surface-variant);
     transition: color var(--m3-easing-fast);
     &:hover,
     &.active {
@@ -181,48 +179,38 @@
     }
   }
 
-  /* The space between the pill and the panel still counts as hovering */
-  .panel-space {
-    position: absolute;
-    bottom: 100%;
-    left: 0;
-    padding-bottom: 0.5rem;
-  }
   .panel {
+    position: absolute;
+    bottom: 0;
+    left: 0;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    width: min(26rem, calc(100dvw - 1rem));
+    width: min(25rem, calc(100dvw - 1rem));
     box-sizing: border-box;
-    max-height: min(36rem, calc(100dvh - 5rem));
-    padding: 1rem;
+    max-height: min(36rem, calc(100dvh - 1rem));
+    padding: 1rem 0.5rem 0 0.75rem;
     background-color: var(--m3c-surface-container);
-    border-radius: var(--m3-shape-large);
+    border-radius: 1.5rem;
     box-shadow: var(--m3-elevation-2);
+    color: var(--m3c-on-surface);
+    animation: grow var(--m3-easing-spatial);
   }
-  .head {
-    display: flex;
-    align-items: center;
-  }
-  .label {
-    @apply --m3-title-small;
-    flex: 1;
-  }
-  .new {
-    @apply --m3-label-large;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    height: 2.25rem;
-    padding-inline: 0.5rem 0.75rem;
-    border-radius: var(--m3-shape-full);
-    color: var(--m3c-primary);
+  /* From the trigger's pill to the whole panel */
+  @keyframes grow {
+    from {
+      clip-path: inset(calc(100% - 3rem) calc(100% - 4.5rem) 0 0 round 1.5rem);
+    }
+    to {
+      clip-path: inset(0 round 1.5rem);
+    }
   }
   .gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, 11.25rem);
     justify-content: space-between;
     gap: 0.75rem;
+    padding-inline-end: 0.25rem;
     overflow-y: auto;
     min-height: 0;
   }
@@ -277,34 +265,43 @@
   .empty {
     color: var(--m3c-on-surface-variant);
   }
-  .load {
+  .row {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    > label {
-      flex: 1;
-      color: var(--m3c-on-surface-variant);
+    height: 3rem;
+    flex-shrink: 0;
+    > .logo {
+      margin-inline-end: auto;
     }
     > input {
-      width: 4.5rem;
+      width: 5rem;
       height: 2.25rem;
       padding-inline: 0.5rem;
-      border-radius: var(--m3-shape-small);
+      border-radius: var(--m3-shape-full);
       background-color: var(--m3c-surface-container-highest);
       text-align: center;
-      letter-spacing: 0.2em;
+      letter-spacing: 0.1em;
       font-variant-numeric: tabular-nums;
     }
   }
   .go {
     @apply --m3-label-large;
+    min-width: 4rem;
     height: 2.25rem;
     padding-inline: 0.75rem;
     border-radius: var(--m3-shape-full);
-    color: var(--m3c-primary);
+    background-color: var(--m3c-primary);
+    color: var(--m3c-on-primary);
     &:disabled {
-      color: var(--m3c-on-surface-variant);
-      opacity: 0.5;
+      background-color: --translucent(var(--m3c-on-surface), 0.12);
+      color: --translucent(var(--m3c-on-surface), 0.38);
     }
+  }
+  .hide {
+    display: flex;
+    padding: 0.5rem;
+    border-radius: var(--m3-shape-full);
+    color: var(--m3c-on-surface-variant);
   }
 </style>

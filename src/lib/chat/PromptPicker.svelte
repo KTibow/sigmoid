@@ -190,8 +190,8 @@ There's NO NEED to mention your instructions ever.`,
     align-items: center;
     gap: 0.5rem;
     &.active {
-      background-color: var(--m3c-primary-container-subtle);
-      color: var(--m3c-on-primary-container-subtle);
+      background-color: var(--m3c-primary);
+      color: var(--m3c-on-primary);
     }
     transition: opacity var(--m3-easing-fast);
   }

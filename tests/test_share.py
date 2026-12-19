@@ -19,17 +19,18 @@ async def main():
 
         await h.goto(BASE + "/code")
         await generate(h, "a counter")
-        await h.click(by_text(".bottom-bar button", "Share live"))
+        await h.click(by_text(".bottom-bar button", "Share"))
         await h.wait("/^\\d{4}$/.test(document.querySelector('.bottom-bar .live b')?.textContent)", 30)
         code = await h.eval("document.querySelector('.bottom-bar .live b').textContent")
         print("host is live with code", code)
 
-        # The guest loads it through the menu's "Load someone else's"
+        # The guest loads it through the menu's code box
         await g.goto(BASE + "/")
         await hover_nav(g)
         await g.eval("document.querySelector('#nav-code').focus()")
         await g.type(code)
-        await g.click(by_text(".load button", "Load"))
+        assert await g.eval("document.querySelector('.panel .row button').textContent.trim()") == "Load"
+        await g.click("document.querySelector('.panel .row button')")
         await asyncio.sleep(0.5)
         await g.wait(f"{FRAME}?.title", 40)
         print("guest sees:", await g.eval(f"{FRAME}.title"), "|", await g.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
@@ -44,7 +45,7 @@ async def main():
         print("guest after host's follow-up:", await g.eval(f"{FRAME}.title"))
 
         # The guest saves a copy: it becomes theirs and they leave the room
-        await g.click(by_text(".bottom-bar button", "Save a copy"))
+        await g.click(by_text(".bottom-bar button", "Save"))
         await asyncio.sleep(0.5)
         print("guest copy:", await g.eval("location.pathname + location.hash"))
         assert await g.eval("location.hash.length > 1")
@@ -58,13 +59,12 @@ async def main():
         await g.wait(f"{FRAME}?.title == 'Mock counter v2'", 40)
         await h.click("document.querySelector('.bottom-bar button[title=\"Stop sharing\"]')")
         await g.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('ended')", 30)
-        print("guest after host stopped:", await g.eval("document.querySelector('.bottom-bar .live').textContent.trim()"),
-              "| snackbar:", await g.eval("document.body.innerText.includes('stopped sharing')"))
+        print("guest after host stopped:", await g.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
 
         # A code nobody is using
         await g.goto(BASE + "/code?join=9999")
-        await g.wait("document.body.innerText.includes(\"Couldn't load\")", 40)
-        print("bad code:", await g.eval("[...document.querySelectorAll('*')].find(e => e.children.length == 0 && e.textContent.includes(\"Couldn't load\"))?.textContent"))
+        await g.wait("document.body.innerText.includes('No room with code')", 40)
+        print("bad code:", await g.eval("[...document.querySelectorAll('*')].find(e => e.children.length == 0 && e.textContent.includes('No room with code'))?.textContent"))
         print("console:", [c for c in h.console + g.console if "monoidentity" not in c and "vite" not in c][:6])
 
 

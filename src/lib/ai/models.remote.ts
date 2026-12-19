@@ -9,10 +9,11 @@ type Info = {
   name: string;
   input?: string[];
   output?: string[];
-  hosts?: number;
   reference_price?: Price;
 };
-type Speeds = { models: Record<string, { tps: number; input: number; output: number }[]> };
+type Speeds = {
+  models: Record<string, { tps: number; latency_ms?: number; input: number; output: number }[]>;
+};
 
 // Used when Hack Club is down: straight to Anthropic
 const ANTHROPIC_ONLY: Model[] = [
@@ -60,16 +61,18 @@ const isUp = async () => {
 };
 
 const build = async (): Promise<ModelList> => {
-  const [hackclub, hosts, infos, speeds] = await Promise.all([
+  const [hackclub, hosts, infos, speeds, priors] = await Promise.all([
     isUp(),
     getJSON<Record<string, Host>>(`${PM}/model-hosts.json`),
     getJSON<Record<string, Info>>(`${PM}/models.json`),
     getJSON<Speeds>(`${PM}/speeds.json`),
+    getPriors(),
   ]);
   const rows = hosts?.['ai.hackclub.com'];
   if (!hackclub || !rows || !infos) return { hackclub: false, models: ANTHROPIC_ONLY };
 
   const models: Model[] = [];
+  const measured: Record<string, { tps: number; ttfb: number }> = {};
   for (const [id, row] of Object.entries(rows)) {
     const info = infos[row.model];
     // Skip floating aliases (duplicates), special modes, and non-chat models
@@ -81,7 +84,6 @@ const build = async (): Promise<ModelList> => {
       name: rest.length ? rest.join(': ') : info.name,
       vendor: rest.length ? vendor : '',
       vision: info.input?.includes('image') ?? false,
-      hosts: info.hosts,
     };
     if (row.free) {
       model.free = true;
@@ -92,12 +94,137 @@ const build = async (): Promise<ModelList> => {
       if (ref.host == 'api.anthropic.com' && ref.id) model.native = ref.id;
       const cap = (p: { input: number; output: number }) =>
         p.input <= ref.input * MAX_PRICE_FACTOR && p.output <= ref.output * MAX_PRICE_FACTOR;
-      const tps = (speeds?.models[row.model] || []).filter(cap).map((e) => e.tps);
-      if (tps.length) model.speed = Math.max(...tps);
+      const best = (speeds?.models[row.model] || []).filter(cap).sort((a, b) => b.tps - a.tps)[0];
+      if (best)
+        measured[id] = { tps: best.tps, ttfb: (best.latency_ms ?? DEFAULT_TTFB * 1000) / 1000 };
     }
     models.push(model);
   }
+  rate(models, rows, priors, measured);
   return { hackclub: true, models };
+};
+
+// Score and speed, as cosine ranked models. Score: the Singularity Index (from mypriors.com) at the
+// effort a request with no effort set gets. Speed: seconds for a typical reply, ttfb + tokens / tps,
+// from speeds.json when it covers the model, else OpenRouter's medians from mypriors, else defaults.
+const PRIORS = 'https://mypriors.com/api/snapshot';
+const DEFAULT_TPS = 40;
+const DEFAULT_TTFB = 1;
+const TOKENS = { direct: 100, thinking: 300 };
+const NONE_PENALTY = 5;
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+type Priors = {
+  byAlias: Map<string, string>;
+  si: Record<string, Record<string, number>>;
+  tps: Record<string, number>;
+  ttfb: Record<string, number>;
+  defaultEffort: Record<string, string>;
+  reasoning: Set<string>;
+};
+type Snapshot = {
+  snapshot: {
+    models: { id: string; reasoning?: boolean; aliases?: string[] }[];
+    variants: {
+      id: string;
+      modelId: string;
+      effort: string;
+      sourceModel?: { metadata?: { release?: { defaultEffort?: { slug: string } } } };
+    }[];
+    observations: { benchmarkId: string; variantId: string; value: number }[];
+  };
+};
+
+let priorsCache: { at: number; priors: Promise<Priors | undefined> } | undefined;
+const getPriors = () => {
+  if (!priorsCache || Date.now() - priorsCache.at > 60 * 60 * 1000) {
+    const priors = loadPriors();
+    priorsCache = { at: Date.now(), priors };
+    // Try again next time rather than keep a failure for an hour
+    priors.then((p) => p || (priorsCache = undefined));
+  }
+  return priorsCache.priors;
+};
+const loadPriors = async (): Promise<Priors | undefined> => {
+  let data: Snapshot | undefined;
+  try {
+    const r = await fetch(PRIORS, { signal: AbortSignal.timeout(30000) });
+    if (r.ok) data = await r.json();
+  } catch {}
+  if (!data) return undefined;
+  const { models, variants, observations } = data.snapshot;
+  const p: Priors = {
+    byAlias: new Map(),
+    si: {},
+    tps: {},
+    ttfb: {},
+    defaultEffort: {},
+    reasoning: new Set(),
+  };
+  for (const m of models) {
+    for (const a of [m.id, ...(m.aliases || [])])
+      if (!p.byAlias.has(a.toLowerCase())) p.byAlias.set(a.toLowerCase(), m.id);
+    if (m.reasoning) p.reasoning.add(m.id);
+  }
+  const variant = new Map(variants.map((v) => [v.id, v]));
+  for (const v of variants) {
+    const effort = v.sourceModel?.metadata?.release?.defaultEffort?.slug;
+    if (effort) p.defaultEffort[v.modelId] = effort;
+  }
+  for (const o of observations) {
+    const v = variant.get(o.variantId);
+    if (!v) continue;
+    if (o.benchmarkId == 'singularity-index') (p.si[v.modelId] ||= {})[v.effort] = o.value;
+    else if (o.benchmarkId == 'openrouter-tps') p.tps[v.modelId] = o.value;
+    else if (o.benchmarkId == 'openrouter-latency') p.ttfb[v.modelId] = o.value;
+  }
+  return p;
+};
+
+const thinks = (effort?: string) => effort != null && effort != 'none' && effort != 'minimal';
+const scoreAt = (si: Record<string, number>, effort?: string) => {
+  const values = Object.values(si);
+  if (!thinks(effort)) return si.none ?? si.minimal ?? Math.min(...values) - NONE_PENALTY;
+  if (si[effort!] != null) return si[effort!];
+  const want = EFFORTS.indexOf(effort!);
+  const nearest = EFFORTS.filter((e) => si[e] != null).sort(
+    (a, b) => Math.abs(EFFORTS.indexOf(a) - want) - Math.abs(EFFORTS.indexOf(b) - want),
+  )[0];
+  return si[nearest] ?? si.default ?? Math.max(...values);
+};
+
+const rate = (
+  models: Model[],
+  rows: Host,
+  priors: Priors | undefined,
+  measured: Record<string, { tps: number; ttfb: number }>,
+) => {
+  for (const m of models) {
+    const model = rows[m.id].model.replace(/:.*/, '');
+    const id = priors?.byAlias.get(model.toLowerCase()) ?? priors?.byAlias.get(model.split('/')[1]);
+    // We don't set an effort, so it's the model's default
+    const effort = id
+      ? (priors!.defaultEffort[id] ??
+        (priors!.si[id]?.default != null
+          ? 'default'
+          : priors!.reasoning.has(id)
+            ? 'medium'
+            : 'none'))
+      : undefined;
+    const si = id && priors!.si[id];
+    if (si) m.score = scoreAt(si, effort);
+    const { tps, ttfb } = measured[m.id] ?? {
+      tps: (id && priors!.tps[id]) || DEFAULT_TPS,
+      ttfb: (id && priors!.ttfb[id]) || DEFAULT_TTFB,
+    };
+    const tokens =
+      id && priors!.reasoning.has(id) && thinks(effort) ? TOKENS.thinking : TOKENS.direct;
+    m.speed = ttfb + tokens / tps;
+  }
+  // Unscored models rank with the lowest score
+  const scores = models.map((m) => m.score).filter((s) => s != null);
+  const lowest = scores.length ? Math.min(...scores) : 0;
+  for (const m of models) m.score ??= lowest;
 };
 
 let cache: { at: number; list: Promise<ModelList> } | undefined;

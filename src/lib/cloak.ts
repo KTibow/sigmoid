@@ -7,7 +7,7 @@ export const cloaked = window.top != window.self;
 export const cloak = () => {
   const tab = window.open('about:blank', '_blank');
   if (!tab) {
-    snackbar('Allow pop-ups for this site, then try again');
+    snackbar('Allow pop-ups, then try again');
     return;
   }
   const doc = tab.document;

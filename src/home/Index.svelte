@@ -45,7 +45,7 @@
     try {
       await loadModels();
       const model = currentModel();
-      if (!catalog.list || !model) throw new Error(catalog.error || 'No models are available');
+      if (!catalog.list || !model) throw new Error(catalog.error || 'No models');
       reply = addMessage({
         role: 'assistant',
         text: '',
@@ -115,9 +115,9 @@
   </div>
 {:else}
   <p class="hint">
-    The bottom-left menu has been updated: your apps live there now.
+    Try the bottom-left menu
     {#if SIGMOID_STRICT && !cloaked}
-      <br /><button onclick={cloak}>Reopen in an about:blank tab</button>
+      <br /><button onclick={cloak}>Open in about:blank</button>
     {/if}
   </p>
 {/if}
@@ -183,12 +183,12 @@
       align-items: center;
       border-radius: 0.5rem;
       padding: 0.625rem 0.5rem;
-      background-color: var(--m3c-surface-container-lowest);
-      color: var(--m3c-on-surface-variant);
+      background-color: var(--m3c-secondary-container);
+      color: var(--m3c-on-secondary-container);
       transition: var(--m3-easing-fast);
       &.enabled {
-        background-color: var(--m3c-primary-container-subtle);
-        color: var(--m3c-on-primary-container-subtle);
+        background-color: var(--m3c-primary);
+        color: var(--m3c-on-primary);
       }
     }
   }

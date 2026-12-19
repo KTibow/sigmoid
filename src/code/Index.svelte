@@ -32,7 +32,7 @@
   const open = (appId: string) => {
     const app = getApp(appId);
     if (!app) {
-      snackbar("That app isn't saved on this device");
+      snackbar('App not found');
       history.replaceState(null, '', '/code');
       return;
     }
@@ -76,7 +76,7 @@
         viewers = 0;
       });
     } catch (e) {
-      snackbar(`Couldn't start sharing: ${e instanceof Error ? e.message : e}`);
+      snackbar(`Couldn't share: ${errorMessage(e)}`);
     } finally {
       starting = false;
     }
@@ -88,6 +88,10 @@
     const timer = setTimeout(() => r.peers.length && r.send(message), 300);
     return () => clearTimeout(timer);
   });
+
+  const errorMessage = (e: unknown) =>
+    (e instanceof Error ? e.message : String(e)).replace(/^sigmoid: /, '').replace(/\.$/, '');
+  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const view = async (code: string) => {
     viewing = code;
@@ -105,10 +109,9 @@
       r.on('close', () => {
         if (room != r) return;
         room = undefined;
-        if (viewing) snackbar('They stopped sharing. You can still save a copy.');
       });
     } catch (e) {
-      snackbar(`Couldn't load ${code}: ${e instanceof Error ? e.message : e}`);
+      snackbar(capitalize(errorMessage(e)));
       viewing = undefined;
       joining = false;
       tab = 'placeholder';
@@ -162,7 +165,7 @@
     try {
       await loadModels();
       const model = currentModel();
-      if (!catalog.list || !model) throw new Error(catalog.error || 'No models are available');
+      if (!catalog.list || !model) throw new Error(catalog.error || 'No models');
 
       const messages: Turn[] = [];
       if (html) {
@@ -246,18 +249,17 @@
     });
   };
 
+  // Grow with the text; while it fits in the bar, center it vertically
+  const BAR = 4 * 16;
   const resize = (node: HTMLTextAreaElement) => {
     $effect(() => {
       void prompt;
-      node.style.height = 'auto';
-      node.style.paddingBlock = '8px';
-      const height = node.scrollHeight;
-      if (height >= 4 * 16) {
-        node.style.height = height + 'px';
-      } else {
-        node.style.height = 4 * 16 + 'px';
-        node.style.paddingBlock = (4 * 16 - (height - 16)) / 2 + 'px';
-      }
+      node.style.height = '0';
+      node.style.paddingBlock = '0';
+      const content = node.scrollHeight;
+      const pad = Math.max(8, (BAR - content) / 2);
+      node.style.paddingBlock = pad + 'px';
+      node.style.height = content + 2 * pad + 'px';
     });
   };
 
@@ -280,7 +282,7 @@
 <main>
   {#if tab == 'placeholder'}
     <p class="placeholder">
-      Use AI to make an app, or <button onclick={() => (tab = 'input')}>write your own HTML</button>
+      Describe an app, or <button onclick={() => (tab = 'input')}>write HTML</button>
     </p>
   {:else if tab == 'output'}
     {#if html}
@@ -329,11 +331,11 @@
     }}></textarea>
   {#if viewing}
     <span class="live">{room ? `Viewing ${viewing}` : 'Sharing ended'}</span>
-    <button class="pill m3-layer" disabled={!html} onclick={own}>Save a copy</button>
+    <button class="pill m3-layer" disabled={!html} onclick={own}>Save</button>
   {:else if room}
     <span class="live" title="Others can load this with the code">
       <Icon icon={iconLive} />
-      Live · <b>{room.code}</b> · {viewers} watching
+      <b>{room.code}</b> · {viewers} watching
     </span>
     <button class="icon m3-layer" title="Stop sharing" onclick={leave}>
       <Icon icon={iconClose} />
@@ -341,7 +343,7 @@
   {:else if html && tab != 'placeholder'}
     <button class="pill m3-layer" disabled={starting || Boolean(aborter)} onclick={shareLive}>
       <Icon icon={iconLive} />
-      {starting ? 'Starting' : 'Share live'}
+      {starting ? 'Starting' : 'Share'}
     </button>
   {/if}
   {#if tab != 'placeholder'}
@@ -430,7 +432,7 @@
   }
   .input {
     flex: 1;
-    align-self: stretch;
+    align-self: flex-end;
     padding-inline: 1rem;
     resize: none;
     @apply --m3-focus-none;
@@ -473,13 +475,19 @@
   .segments {
     display: flex;
     height: 2.5rem;
+    margin-inline-end: 0.25rem;
     border: solid 1px var(--m3c-outline);
-    border-radius: 1.25rem;
+    border-radius: var(--m3-shape-full);
+    overflow: hidden;
     > button {
       display: flex;
       align-items: center;
-      padding: 0 0.5rem;
-      border-radius: 1.25rem;
+      justify-content: center;
+      width: 3rem;
+      color: var(--m3c-on-surface-variant);
+      & + button {
+        border-inline-start: solid 1px var(--m3c-outline);
+      }
       &:disabled {
         background-color: var(--m3c-secondary-container);
         color: var(--m3c-on-secondary-container);

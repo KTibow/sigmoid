@@ -41,7 +41,7 @@ async def main():
         await h.shot("runtime-app")
 
         # Room between two browsers: B gets the same app through live sharing
-        await h.click(by_text(".bottom-bar button", "Share live"))
+        await h.click(by_text(".bottom-bar button", "Share"))
         await h.wait("/^\\d{4}$/.test(document.querySelector('.bottom-bar .live b')?.textContent)", 30)
         share = await h.eval("document.querySelector('.bottom-bar .live b').textContent")
         await g.goto(BASE + f"/code?join={share}")

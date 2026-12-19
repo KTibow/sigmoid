@@ -46,9 +46,9 @@ async def generate(p, text, timeout=240, shot=None):
 
 
 async def hover_nav(p):
-    box = await p.eval("(() => { const r = document.querySelector('.nav button[title=\"Your apps\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()")
+    box = await p.eval("(() => { const r = document.querySelector('.nav button[title=\"Apps\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()")
     await p.send("Input.dispatchMouseEvent", type="mouseMoved", x=box[0], y=box[1])
-    await p.wait("document.querySelector('.panel .head')", 5)
+    await p.wait("document.querySelector('.nav-root .panel .row')", 5)
     await asyncio.sleep(0.8)
 
 
@@ -150,7 +150,7 @@ async def main():
         assert n2 == n - 1 and n3 == n
 
         # New app
-        await p.click(by_text(".panel a", "New app"))
+        await p.click(by_text(".panel .row button", "New"))
         await asyncio.sleep(0.5)
         await p.wait("document.querySelector('.placeholder')")
         print("new app:", await p.eval("location.pathname + location.hash"))

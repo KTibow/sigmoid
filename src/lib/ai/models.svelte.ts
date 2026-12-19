@@ -43,18 +43,31 @@ export const prefs = {
 const defaultModel = () => (SIGMOID_STRICT ? STRICT_DEFAULT_MODEL : DEFAULT_MODEL);
 
 /** Every model this site may use, given the Expensive toggle. */
-export const allowed = (models: Model[], expensive: boolean) =>
-  models.filter((m) => (SIGMOID_STRICT ? isGLM(m.id) : expensive || !isExpensive(m)));
+export const allowed = (models: Model[], expensive: boolean) => {
+  const ok = models.filter((m) => (SIGMOID_STRICT ? isGLM(m.id) : expensive || !isExpensive(m)));
+  // A free copy is only worth listing when the paid one isn't
+  const ids = new Set(ok.map((m) => m.id));
+  return ok.filter((m) => !m.free || !ids.has(m.id.replace(/:free$/, '')));
+};
 
-/** The short list: models with speed data, topped up with widely hosted ones while speed data is thin. */
-export const shortList = (models: Model[]) => {
-  const fast = models.filter((m) => m.speed).sort((a, b) => b.speed! - a.speed!);
-  if (fast.length >= 12) return fast;
-  const popular = models
-    .filter((m) => !m.speed)
-    .sort((a, b) => (b.hosts || 0) - (a.hosts || 0))
-    .slice(0, 12 - fast.length);
-  return [...fast, ...popular];
+/** Best first, by score then speed, marking the score-vs-speed Pareto frontier (as cosine did). */
+export const rank = (models: Model[]) => {
+  const sorted = [...models].sort(
+    (a, b) => (b.score ?? 0) - (a.score ?? 0) || (a.speed ?? 0) - (b.speed ?? 0),
+  );
+  // On the frontier when it's faster than everything that scores higher
+  const pareto = new Set<Model>();
+  let fastestAbove = Infinity;
+  for (let i = 0; i < sorted.length;) {
+    const score = sorted[i].score ?? 0;
+    const speed = sorted[i].speed ?? Infinity;
+    let j = i;
+    for (; j < sorted.length && (sorted[j].score ?? 0) == score; j++)
+      if (speed < fastestAbove && sorted[j].speed == speed) pareto.add(sorted[j]);
+    fastestAbove = Math.min(fastestAbove, speed);
+    i = j;
+  }
+  return sorted.map((model) => ({ model, pareto: pareto.has(model) }));
 };
 
 /** The model to use: the saved choice if it's still offered, else the default, else anything. */

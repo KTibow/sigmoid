@@ -4,8 +4,6 @@ declare module '$env/static/private' {
   export const ANTHROPIC_KEY: string | undefined;
   /** Discord webhook that prompts are logged to */
   export const OBSERVABILITY_URL: string | undefined;
-  /** Auth for the outbound worker used to load Reddit */
-  export const OUTBOUND_AUTH: string | undefined;
   /** Comma-separated origins of the strict site */
   export const STRICT_ORIGINS: string | undefined;
   /** Local testing only: mock upstreams */

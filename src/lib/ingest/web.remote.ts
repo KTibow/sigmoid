@@ -28,16 +28,7 @@ export default fn(string(), async (url) => {
 
   const accept = acceptFor(url);
   const headers: Record<string, string> = { accept, 'user-agent': 'Sigmoid Reader' };
-  let r: Response;
-  if (url.includes('reddit.com')) {
-    // Reddit blocks datacenter IPs, so go through the outbound worker
-    if (!env.OUTBOUND_AUTH) throw new Response('Reddit loading is not configured', { status: 500 });
-    headers['authorization'] = env.OUTBOUND_AUTH;
-    headers['x-proxy-target'] = url;
-    r = await fetch('https://cosine-summarizer-outbound.ktibow.workers.dev', { headers });
-  } else {
-    r = await fetch(url, { headers });
-  }
+  const r = await fetch(url, { headers });
 
   if (!r.ok) {
     const text = await r.text().catch(() => '');

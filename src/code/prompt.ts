@@ -1,7 +1,8 @@
 export const systemPrompt = `## CRITICAL OUTPUT RULES (READ FIRST)
 - ONLY output a complete HTML document, nothing else before or after
 - Include ALL code inline - no placeholders, no "// rest of code here"
-- Support dark mode with @media (prefers-color-scheme: dark)
+- Never ship the browser's default look: set a font, spacing, a page background, and styled controls (rounded, with hover and focus states)
+- Put colors in CSS variables with \`color-scheme: light dark\`, and swap them in @media (prefers-color-scheme: dark)
 - Links can use "sim://[url]" format when appropriate (wikis/reference, not games)
 
 ## Design Approach
