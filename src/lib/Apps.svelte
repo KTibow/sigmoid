@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, snackbar } from 'm3-svelte';
   import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
-  import { listApps, deleteApp, saveApp, getApp } from './apps';
+  import { listApps, deleteApp, getApp, userdata } from './apps';
 
   let apps = $derived(listApps());
 
@@ -9,7 +9,8 @@
     const app = getApp(id);
     if (!app) return;
     deleteApp(id);
-    snackbar(`Deleted "${app.title}"`, { Undo: () => saveApp(id, app) });
+    // Undo puts it back as it was, in its old place
+    snackbar(`Deleted "${app.title}"`, { Undo: () => (userdata[`apps/${id}`] = app) });
   };
 </script>
 

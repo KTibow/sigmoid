@@ -442,8 +442,15 @@
     }}></textarea>
   <div class="controls">
     {#if viewing}
-      <span class="live">
-        {joining ? `Joining ${viewing}` : room ? `Viewing ${viewing}` : 'Sharing ended'}
+      <span class="live" class:ended={!joining && !room}>
+        {#if joining}
+          Joining {viewing}
+        {:else if room}
+          <Icon icon={iconLive} />
+          <b>{viewing}</b>
+        {:else}
+          Sharing ended
+        {/if}
       </span>
       <button class="pill m3-layer" disabled={!html} onclick={own}>Save</button>
       <button class="icon m3-layer" title="Close" onclick={stopViewing}>
@@ -514,7 +521,7 @@
     > :first-child {
       margin-top: auto;
     }
-    > :last-child {
+    > :global(:last-child) {
       margin-bottom: auto;
     }
   }
@@ -573,6 +580,7 @@
     background-color: var(--m3c-surface-container-high);
     color: var(--m3c-on-surface-variant);
     box-shadow: var(--m3-elevation-1);
+    white-space: nowrap;
     pointer-events: none;
   }
 
@@ -626,6 +634,10 @@
     color: var(--m3c-on-primary-container);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    &.ended {
+      background-color: var(--m3c-surface-container-highest);
+      color: var(--m3c-on-surface-variant);
+    }
   }
   .icon {
     display: flex;
