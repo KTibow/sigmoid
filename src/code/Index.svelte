@@ -474,20 +474,18 @@
   }
   .segments {
     display: flex;
-    height: 2.5rem;
-    margin-inline-end: 0.25rem;
+    align-self: stretch;
     border: solid 1px var(--m3c-outline);
-    border-radius: var(--m3-shape-full);
-    overflow: hidden;
+    border-radius: 1rem;
+    margin-block: 0.5rem;
+    margin-right: 0.5rem;
+
     > button {
       display: flex;
       align-items: center;
-      justify-content: center;
-      width: 3rem;
-      color: var(--m3c-on-surface-variant);
-      & + button {
-        border-inline-start: solid 1px var(--m3c-outline);
-      }
+      padding: 0 0.5rem;
+      border-radius: 1rem;
+      transition: var(--m3-easing);
       &:disabled {
         background-color: var(--m3c-secondary-container);
         color: var(--m3c-on-secondary-container);

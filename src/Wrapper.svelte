@@ -5,5 +5,6 @@
   let { page: Page }: { page: Component } = $props();
 </script>
 
-<Page />
+<!-- First, so pages can show a snackbar while they set up -->
 <Snackbar />
+<Page />
