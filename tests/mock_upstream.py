@@ -47,6 +47,12 @@ class H(BaseHTTPRequestHandler):
             f.write(json.dumps({"path": self.path, "headers": dict(self.headers), "body": body}) + "\n")
         text = json.dumps(body.get("messages", [])[-1:])
         wants_html = "OUTPUT RULES" in json.dumps(body)
+        html = HTML
+        if "Follow up:" in text:
+            html = HTML.replace("Mock counter", "Mock counter v2")
+        elif "Simulate the page" in text:
+            html = HTML.replace("Mock counter", "Mock about page")
+        delay = 0.25 if wants_html else 0.05
         if self.path.startswith("/hackclub"):
             if os.path.exists(os.path.join(DIR, "fail-hackclub")):
                 self.send_response(500)
@@ -55,7 +61,7 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(msg)
                 return
-            chunks = [HTML[i : i + 40] for i in range(0, len(HTML), 40)] if wants_html else [
+            chunks = [html[i : i + 40] for i in range(0, len(html), 40)] if wants_html else [
                 "Hello from the **Hack Club** mock. ",
                 "You said: ",
                 text[:80].replace('"', "'"),
@@ -63,9 +69,9 @@ class H(BaseHTTPRequestHandler):
             events = [f"data: {json.dumps({'choices': [{'delta': {'reasoning': '**Pondering** the question'}}]})}\n\n"]
             events += [f"data: {json.dumps({'choices': [{'delta': {'content': c}}]})}\n\n" for c in chunks]
             events.append("data: [DONE]\n\n")
-            self.sse(events)
+            self.sse(events, delay)
         else:
-            chunks = [HTML[i : i + 40] for i in range(0, len(HTML), 40)] if wants_html else [
+            chunks = [html[i : i + 40] for i in range(0, len(html), 40)] if wants_html else [
                 "Hello from the **Anthropic** mock.",
             ]
             ev = lambda t, d: f"event: {t}\ndata: {json.dumps({'type': t, **d})}\n\n"
@@ -78,7 +84,7 @@ class H(BaseHTTPRequestHandler):
             ]
             events += [ev("content_block_delta", {"index": 1, "delta": {"type": "text_delta", "text": c}}) for c in chunks]
             events += [ev("content_block_stop", {"index": 1}), ev("message_delta", {"delta": {"stop_reason": "end_turn"}}), ev("message_stop", {})]
-            self.sse(events)
+            self.sse(events, delay)
 
 
 ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
