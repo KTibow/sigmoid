@@ -5,8 +5,7 @@
 
   type Conversation = { title: string; messages: Message[] };
 
-  let { messages = $bindable(), generating }: { messages: Message[]; generating: boolean } =
-    $props();
+  let { messages = $bindable() }: { messages: Message[] } = $props();
 
   const userdata = getStorage('userdata');
   const newId = () => Date.now().toString(36);
@@ -43,9 +42,6 @@
   $effect(() => {
     const snapshot = $state.snapshot(messages) as Message[];
     untrack(() => save(snapshot));
-  });
-  $effect(() => {
-    if (!generating) untrack(() => userdata.sync?.(`chats/${chatId}`));
   });
 
   let chats = $derived(

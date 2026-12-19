@@ -136,7 +136,7 @@
 <div class="input">
   <Input abort={aborter ? () => aborter?.abort() : undefined} {submit} />
 </div>
-<History bind:messages generating={Boolean(aborter)} />
+<History bind:messages />
 
 <style>
   .chat {
