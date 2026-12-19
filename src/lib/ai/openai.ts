@@ -66,7 +66,7 @@ export async function* streamHackClub(o: GenerateOptions): AsyncGenerator<Chunk>
       if (a.type == 'url_citation')
         sources.set(a.url_citation.url, a.url_citation.title || a.url_citation.url);
     }
-    if (choice.finish_reason == 'error') throw new Error('The model stopped with an error');
+    if (choice.finish_reason == 'error') throw new Error('Model error');
   }
   if (sources.size) {
     yield {

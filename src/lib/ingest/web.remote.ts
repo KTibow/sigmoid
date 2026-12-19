@@ -34,8 +34,8 @@ export default fn(string(), async (url) => {
     const text = await r.text().catch(() => '');
     throw new Response(
       text.includes('<title>Just a moment...</title>')
-        ? 'Hit with Cloudflare anti-bot'
-        : `URL is ${r.status}ing`,
+        ? 'Blocked by Cloudflare'
+        : `Error ${r.status}`,
       { status: 500 },
     );
   }

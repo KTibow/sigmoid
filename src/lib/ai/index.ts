@@ -26,7 +26,7 @@ export async function* generate(
   const routes = [];
   if (o.hackclub) routes.push(streamHackClub);
   if (o.model.native && !SIGMOID_STRICT) routes.push(streamAnthropic);
-  if (!routes.length) throw new Error("Hack Club is down and this model can't fall back");
+  if (!routes.length) throw new Error('Hack Club is down');
 
   for (const [i, route] of routes.entries()) {
     let started = false;

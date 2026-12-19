@@ -82,7 +82,7 @@ export async function* streamAnthropic(o: GenerateOptions): AsyncGenerator<Chunk
         yield { type: 'reasoning', delta: `\n\n**Searching${query ? ` "${query}"` : ''}**\n\n` };
       }
     } else if (e.type == 'message_delta' && e.delta?.stop_reason == 'refusal') {
-      throw new Error('The model declined to answer');
+      throw new Error('Model refused');
     }
   }
   if (sources.size) {

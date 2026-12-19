@@ -41,7 +41,7 @@
       Object.assign(message, { content: attachmentContent(attachment), attachment });
     } catch (e) {
       console.error(e);
-      snackbar(`Couldn't load that: ${e instanceof Error ? e.message : String(e)}`);
+      snackbar(`Couldn't load: ${e instanceof Error ? e.message : String(e)}`);
       removeMessage(message);
     }
   };

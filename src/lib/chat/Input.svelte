@@ -22,9 +22,6 @@
   let field: HTMLTextAreaElement;
   let usedContents = $derived(abort ? '' : $omniContent.trim());
 
-  let innerWidth: number | undefined = $state();
-  let isSmall = $derived(innerWidth && innerWidth < 60 * 16);
-
   const resize = (node: HTMLElement) => {
     $effect(() => {
       $omniContent;
@@ -79,7 +76,6 @@
 </script>
 
 <svelte:window
-  bind:innerWidth
   onkeydown={(e) => {
     if (!isHotkey(e)) return;
     field.focus();
@@ -87,7 +83,7 @@
 />
 
 <textarea
-  placeholder={isSmall ? 'Type something' : 'Type something, anything'}
+  placeholder="Type something"
   rows="2"
   use:resize
   bind:this={field}

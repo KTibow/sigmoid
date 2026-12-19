@@ -44,35 +44,31 @@ export default fn(string(), async (id) => {
       videoId: id,
     }),
   });
-  if (!r1.ok) fail(`YouTube is ${r1.status}ing`);
+  if (!r1.ok) fail(`YouTube error ${r1.status}`);
   const player: Player = await r1.json();
 
   const status = player.playabilityStatus?.status;
   if (status == 'LOGIN_REQUIRED' || /sign in/i.test(player.playabilityStatus?.reason || '')) {
-    fail(
-      "YouTube wants this server to sign in (it's probably blocking the server's IP), so videos can't be loaded right now",
-    );
+    fail('YouTube is blocking this server');
   }
   if (status && status != 'OK') {
-    fail(
-      `YouTube says ${status}${player.playabilityStatus?.reason ? `: ${player.playabilityStatus.reason}` : ''}`,
-    );
+    fail(`YouTube: ${(player.playabilityStatus?.reason || status).replace(/\.$/, '')}`);
   }
-  if (!player.videoDetails) fail('YouTube sent no video details');
+  if (!player.videoDetails) fail('No video details');
 
   const tracks = player.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
   const english = tracks.filter((t) => t.languageCode == 'en' || t.languageCode.startsWith('en-'));
   const track = english.find((t) => t.kind != 'asr') || english[0];
-  if (!track) fail('This video has no English captions');
+  if (!track) fail('No English captions');
 
   const r2 = await fetch(track!.baseUrl);
-  if (!r2.ok) fail(`YouTube captions are ${r2.status}ing`);
+  if (!r2.ok) fail(`Captions error ${r2.status}`);
   const xml = await r2.text();
 
   const lines = [...xml.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)]
     .map((m) => decode(m[1]).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  if (!lines.length) fail('Captions were empty');
+  if (!lines.length) fail('Empty captions');
 
   return {
     name: player.videoDetails!.title,

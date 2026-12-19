@@ -65,7 +65,7 @@ const handler = async (request: Request): Promise<Response> => {
 
   const origin = request.headers.get('origin') || '';
   if (strictOrigins().includes(origin) && !(url == HACKCLUB_URL && isGLM(body.model))) {
-    return new Response('Only GLM models are allowed here', { status: 403 });
+    return new Response('Only GLM models', { status: 403 });
   }
 
   const host = new URL(url).hostname;
