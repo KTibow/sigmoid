@@ -148,7 +148,7 @@
       max-width: min(calc(100dvw - 20rem), 50rem);
     }
     gap: 0.5rem;
-    padding-block: 4rem 1.5rem;
+    padding-block: 1.5rem;
     align-self: center;
     flex-grow: 1;
   }
