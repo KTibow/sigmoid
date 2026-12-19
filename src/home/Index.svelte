@@ -133,7 +133,9 @@
   </p>
 {/if}
 <div class="input">
-  <Input abort={aborter ? () => aborter?.abort() : undefined} {submit} />
+  <div class="row">
+    <Input abort={aborter ? () => aborter?.abort() : undefined} {submit} />
+  </div>
 </div>
 <History bind:messages />
 
@@ -148,6 +150,11 @@
     }
     gap: 0.5rem;
     padding-block: 1.5rem;
+    /* Narrow, the chat runs under the top right controls, and the copy buttons just past each
+       message need a gutter to stay on screen */
+    @media (width <= 50rem) {
+      padding: 4rem 1.5rem 1.5rem 0.5rem;
+    }
     align-self: center;
     flex-grow: 1;
   }
@@ -162,8 +169,17 @@
     align-self: center;
     bottom: 0;
     background-color: var(--m3c-surface-container-low);
+    /* Narrow, the corner controls get a row of the bar instead of covering the prompt */
+    @media (width <= 50rem) {
+      padding-bottom: 3.5rem;
+    }
     border-start-start-radius: 1.5rem;
     border-start-end-radius: 1.5rem;
+  }
+  .row {
+    display: flex;
+    position: relative;
+    flex: 1;
   }
   .assistant-spacer {
     padding: 0.4rem;
