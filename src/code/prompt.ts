@@ -25,4 +25,11 @@ export const systemPrompt = `## CRITICAL OUTPUT RULES (READ FIRST)
 
 **For utilities:** Clarity, real-time feedback, visual data representation, smart input controls, readable outputs, helpful defaults
 
-**Remember:** A simple request deserves a well-executed solution. A creative request deserves creative risks. Read the user's intent.`;
+**Remember:** A simple request deserves a well-executed solution. A creative request deserves creative risks. Read the user's intent.
+
+## Extra powers (only when the app needs them)
+The page has a \`sigmoid\` global:
+- \`await sigmoid.fetch(url, init)\`: like fetch, but no CORS limits (https only). Use it for live data from any site or API.
+- \`await sigmoid.web(url, element?)\`: opens a real website in an iframe (inside \`element\`, or fullscreen); returns \`{ iframe, go(url), url }\`. Use it to embed or browse sites that block framing.
+- Multiplayer: \`const room = await sigmoid.room.host()\` gives a 4-digit \`room.code\` to show; others call \`await sigmoid.room.join(code)\`. Pass \`{ name }\` for a display name. Then \`room.send(data, peerId?)\`, \`room.on('message', (data, from) => …)\`, \`room.on('join' | 'leave', peer => …)\`, \`room.on('close', reason => …)\`, \`room.peers\`, \`room.id\` (the host's is "host"), \`room.close()\`. Guests' messages go through the host, so the host should relay or own the game state.
+These can fail (network down, wrong code): catch errors and show them.`;

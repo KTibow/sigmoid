@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Runtime test</title>
+  </head>
+  <body>
+    <p id="f">fetch: waiting</p>
+    <div id="web" style="height: 260px; border: 1px solid #888"></div>
+    <button id="host">Host</button> <input id="code" /> <button id="join">Join</button>
+    <p id="room">room: none</p>
+    <ul id="log"></ul>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const log = (t) => $('log').append(Object.assign(document.createElement('li'), { textContent: t }));
+      sigmoid
+        .fetch('https://example.com/')
+        .then((r) => r.text().then((t) => ($('f').textContent = `fetch: ${r.status} ${t.match(/<title>(.*?)<\/title>/)[1]}`)))
+        .catch((e) => ($('f').textContent = 'fetch error: ' + e.message));
+      sigmoid.web('https://example.com/', $('web')).catch((e) => log('web error: ' + e.message));
+      let room;
+      $('host').onclick = async () => {
+        room = await sigmoid.room.host({ name: 'H' });
+        $('room').textContent = 'room: hosting ' + room.code;
+        room.on('join', (p) => log('joined: ' + p.name));
+        room.on('message', (d, from) => (log(`got ${d} from ${from}`), room.send('echo ' + d)));
+      };
+      $('join').onclick = async () => {
+        try {
+          room = await sigmoid.room.join($('code').value, { name: 'G' });
+          $('room').textContent = 'room: joined as ' + room.id;
+          room.on('message', (d, from) => log(`got ${d} from ${from}`));
+          room.send('hello');
+        } catch (e) {
+          $('room').textContent = 'room error: ' + e.message;
+        }
+      };
+    </script>
+  </body>
+</html>

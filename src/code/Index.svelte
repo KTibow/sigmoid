@@ -14,7 +14,11 @@
   import { getApp, inject, newAppId, saveApp, userdata } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
   import { host, join, type Room } from '/lib/mp/sigmoid.js';
+  import { installRuntime, withRuntime } from '../runtime';
   import { systemPrompt } from './prompt';
+
+  // The `sigmoid` global apps get (fetch, web, room)
+  installRuntime(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {});
 
   let id: string | undefined = $state();
   let html = $state('');
@@ -234,7 +238,9 @@
 
   const show = (iframe: HTMLIFrameElement) => {
     $effect(() => {
-      const url = URL.createObjectURL(new Blob([inject(html, BOOT)], { type: 'text/html' }));
+      const url = URL.createObjectURL(
+        new Blob([withRuntime(inject(html, BOOT))], { type: 'text/html' }),
+      );
       iframe.src = url;
       return () => URL.revokeObjectURL(url);
     });

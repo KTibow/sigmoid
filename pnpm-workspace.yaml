@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: false
+  '@mercuryworkshop/scramjet': false
+patchedDependencies:
+  '@mercuryworkshop/scramjet-controller@0.0.9': patches/@mercuryworkshop__scramjet-controller@0.0.9.patch

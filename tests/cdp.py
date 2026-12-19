@@ -17,8 +17,9 @@ SHOTS = os.path.join(ROOT, "screenshots")
 
 
 class Browser:
-    def __init__(self, port=9533, name="a"):
+    def __init__(self, port=9533, name="a", flags=()):
         self.port = port
+        self.flags = list(flags)
         self.profile = os.path.join(ROOT, ".scratch", f"profile-{name}")
 
     async def __aenter__(self):
@@ -32,6 +33,7 @@ class Browser:
                 "--no-first-run",
                 "--disable-gpu",
                 "--window-size=1280,800",
+                *self.flags,
                 "about:blank",
             ],
             stdout=subprocess.DEVNULL,
