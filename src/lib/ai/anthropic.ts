@@ -1,7 +1,7 @@
-// Anthropic Messages over SSE: adaptive thinking, prompt caching, server-side web search.
+// Anthropic Messages over SSE: thinking at the route's effort, prompt caching, server-side web search.
 import proxy from './proxy.remote';
 import { readSSE } from './sse';
-import { ANTHROPIC_URL } from './catalog';
+import { ANTHROPIC_URL, type Route } from './catalog';
 import { errorText, type Chunk, type GenerateOptions, type Part, type Turn } from './types';
 
 // Older models don't know adaptive thinking
@@ -26,18 +26,24 @@ const convert = (turns: Turn[]) => {
   return messages;
 };
 
-export async function* streamAnthropic(o: GenerateOptions): AsyncGenerator<Chunk> {
-  const model = o.model.native!;
+export async function* streamAnthropic(o: GenerateOptions, route: Route): AsyncGenerator<Chunk> {
+  const { id: model, effort } = route;
   const legacy = LEGACY.test(model);
   const body: Record<string, any> = {
     model,
     max_tokens: o.maxTokens ?? 32000,
     stream: true,
     messages: convert(o.messages),
-    thinking: legacy
-      ? { type: 'enabled', budget_tokens: 16000 }
-      : { type: 'adaptive', display: 'summarized' },
   };
+  // Efforts as cosine sends them
+  if (effort == 'none') {
+    body.thinking = { type: 'disabled' };
+  } else if (effort && legacy) {
+    body.thinking = { type: 'enabled', budget_tokens: 16000 };
+  } else if (effort) {
+    body.thinking = { type: 'adaptive', display: 'summarized' };
+    body.output_config = { effort };
+  }
   if (o.system)
     body.system = [{ type: 'text', text: o.system, cache_control: { type: 'ephemeral' } }];
   if (o.search) {

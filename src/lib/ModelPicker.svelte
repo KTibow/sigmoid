@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ported from cosine's ModelPicker, with sigmoid's catalog (Hack Club + mypriors scores) as the data
+  // Ported from cosine's ModelPicker, on sigmoid's Hack Club and Anthropic endpoints
   import {
     catalog,
     loadModels,
@@ -21,11 +21,16 @@
   loadModels();
 
   let choosingSince: number | undefined = $state();
+  let thinking: 'only' | 'exclude' | undefined = $state();
 
   let needs = $derived({ minContext, useImageInput });
   let model = $derived(catalog.list && currentModel(needs));
   let modelsDisplayed = $derived(
-    rank(catalog.list ? allowed(catalog.list.models, prefs.expensive, needs) : ([] as Model[])),
+    rank(
+      (catalog.list ? allowed(catalog.list.models, prefs.expensive, needs) : []).filter(
+        (m) => thinking == undefined || m.thinking == (thinking == 'only'),
+      ),
+    ),
   );
 
   const label = (m?: Model) =>
@@ -57,6 +62,7 @@
   <ModelPickerMenu
     bottomRight
     {modelsDisplayed}
+    bind:thinking
     selectModel={(id) => (prefs.model = id)}
     bind:choosingSince
   />

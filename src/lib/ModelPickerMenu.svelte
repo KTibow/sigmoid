@@ -10,24 +10,18 @@
     bottomRight = false,
     modelsDisplayed,
     choosingSince = $bindable(),
+    thinking = $bindable(),
     selectModel,
   }: {
     bottomRight?: boolean;
     modelsDisplayed: Array<{ model: Model; pareto: boolean }>;
     choosingSince: number | undefined;
+    thinking: 'only' | 'exclude' | undefined;
     selectModel: (id: string) => void;
   } = $props();
 
   let showAll = $state(false);
   let showInfo = $state(false);
-
-  // Vendor names only where two models share a name
-  let clashes = $derived.by(() => {
-    const seen = new Set<string>();
-    const twice = new Set<string>();
-    for (const { model } of modelsDisplayed) (seen.has(model.name) ? twice : seen).add(model.name);
-    return twice;
-  });
 </script>
 
 <svelte:window
@@ -61,6 +55,8 @@
 >
   <Button square label><input type="checkbox" bind:checked={showAll} />Show all</Button>
   <div class="gap"></div>
+  <Button square label><input type="radio" value="only" bind:group={thinking} />Thinking</Button>
+  <Button square label><input type="radio" value="exclude" bind:group={thinking} />Direct</Button>
   {#if !SIGMOID_STRICT}
     <Button square label>
       <input type="checkbox" bind:checked={() => prefs.expensive, (v) => (prefs.expensive = v)} />
@@ -103,9 +99,9 @@
         style:--score="{Math.min(100, Math.max(0, ((model.score ?? 0) - 135) * 2.5))}%"
       >
         <span>
-          {model.name}
-          {#if clashes.has(model.name)}
-            <span style:opacity="0.5">{model.vendor}</span>
+          {model.thinking ? model.name.slice(0, -9) : model.name}
+          {#if model.thinking}
+            <span style:opacity="0.5">Thinking</span>
           {/if}
         </span>
       </button>

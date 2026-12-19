@@ -5,6 +5,7 @@ import {
   STRICT_DEFAULT_MODEL,
   isExpensive,
   isGLM,
+  THINKING,
   type Model,
   type ModelList,
 } from './catalog';
@@ -45,7 +46,10 @@ const defaultModel = () => (SIGMOID_STRICT ? STRICT_DEFAULT_MODEL : DEFAULT_MODE
 /** What the conversation needs from a model, as cosine's picker filtered on */
 export type Needs = { minContext?: number; useImageInput?: boolean };
 
-/** Every model this site may use, given the Expensive toggle and what the conversation needs. */
+/**
+ * Every model this site may use, given the Expensive toggle and what the conversation needs.
+ * As in cosine, each endpoint is filtered on its own, and a model is as fast as its fastest one.
+ */
 export const allowed = (
   models: Model[],
   expensive: boolean,
@@ -53,30 +57,30 @@ export const allowed = (
 ) => {
   // Round up to the next 1k, as cosine did
   const min = Math.ceil(minContext / 1024) * 1024;
-  const ok = models.filter(
-    (m) =>
-      (SIGMOID_STRICT ? isGLM(m.id) : expensive || !isExpensive(m)) &&
-      (m.context ?? Infinity) >= min &&
-      (!useImageInput || m.vision),
-  );
-  // A free copy is only worth listing when the paid one isn't
-  const ids = new Set(ok.map((m) => m.id));
-  return ok.filter((m) => !m.free || !ids.has(m.id.replace(/:free$/, '')));
+  return models.flatMap((m) => {
+    if (SIGMOID_STRICT && !isGLM(m.id)) return [];
+    const routes = m.routes.filter(
+      (r) =>
+        (SIGMOID_STRICT ? r.via == 'hackclub' : expensive || !isExpensive(r)) &&
+        r.context >= min &&
+        (!useImageInput || r.vision),
+    );
+    if (!routes.length) return [];
+    return [{ ...m, routes, speed: Math.min(...routes.map((r) => r.speed)) }];
+  });
 };
 
 /** Best first, by score then speed, marking the score-vs-speed Pareto frontier (as cosine did). */
 export const rank = (models: Model[]) => {
-  const sorted = [...models].sort(
-    (a, b) => (b.score ?? 0) - (a.score ?? 0) || (a.speed ?? 0) - (b.speed ?? 0),
-  );
+  const sorted = [...models].sort((a, b) => b.score - a.score || (a.speed ?? 0) - (b.speed ?? 0));
   // On the frontier when it's faster than everything that scores higher
   const pareto = new Set<Model>();
   let fastestAbove = Infinity;
   for (let i = 0; i < sorted.length;) {
-    const score = sorted[i].score ?? 0;
+    const score = sorted[i].score;
     const speed = sorted[i].speed ?? Infinity;
     let j = i;
-    for (; j < sorted.length && (sorted[j].score ?? 0) == score; j++)
+    for (; j < sorted.length && sorted[j].score == score; j++)
       if (speed < fastestAbove && sorted[j].speed == speed) pareto.add(sorted[j]);
     fastestAbove = Math.min(fastestAbove, speed);
     i = j;
@@ -84,15 +88,16 @@ export const rank = (models: Model[]) => {
   return sorted.map((model) => ({ model, pareto: pareto.has(model) }));
 };
 
+/** A saved id, or an id from before the Thinking/Direct split, in what's offered */
+const find = (models: Model[], id: string) =>
+  models.find((m) => m.id == id) ||
+  models.find((m) => m.id == id + THINKING) ||
+  models.find((m) => m.id + THINKING == id);
+
 /** The model to use: the saved choice if it's still offered, else the default, else the best. */
 export const currentModel = (needs?: Needs): Model | undefined => {
   const models = catalog.list?.models;
   if (!models) return undefined;
   const ok = allowed(models, prefs.expensive, needs);
-  return (
-    ok.find((m) => m.id == prefs.model) ||
-    ok.find((m) => m.id == defaultModel()) ||
-    ok.find((m) => m.native) ||
-    rank(ok)[0]?.model
-  );
+  return find(ok, prefs.model) || find(ok, defaultModel()) || rank(ok)[0]?.model;
 };

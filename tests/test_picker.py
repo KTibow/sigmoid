@@ -1,4 +1,4 @@
-"""Model picker (cosine's, ported): the Pareto list, show all, expensive toggle, (i), persistence, and a chat on the chosen model.
+"""Model picker (cosine's, ported): the Pareto list, show all, Thinking/Direct, expensive toggle, (i), persistence, and a chat on the chosen model.
 Usage: uv run --with websockets python tests/test_picker.py BASE_URL [model-name-substring]"""
 
 import asyncio
@@ -60,6 +60,22 @@ async def main():
         await p.shot("picker-show-all-dark")
         await p.theme("light")
 
+        # Thinking and Direct, as in cosine
+        await p.click(toggle("Thinking"))
+        await asyncio.sleep(0.2)
+        only = await p.eval(ROWS)
+        await p.click(toggle("Direct"))
+        await asyncio.sleep(0.2)
+        direct = await p.eval(ROWS)
+        print("thinking:", len(only), "direct:", len(direct))
+        assert only and direct and len(only) + len(direct) == len(all_cheap)
+        assert all(r.endswith(" Thinking") for r in only) and not any(r.endswith(" Thinking") for r in direct)
+        await p.goto(BASE + "/")
+        await p.wait("document.querySelector('.picker .chooser span')?.textContent != 'Loading'")
+        await open_menu(p)
+        await p.click(toggle("Show all"))
+        await asyncio.sleep(0.2)
+
         await p.click(toggle("Expensive"))
         await asyncio.sleep(0.2)
         all_exp = await p.eval(ROWS)
@@ -79,7 +95,7 @@ async def main():
         # Pick a model (a real click, after the 333 ms guard) and check it persists
         row = f"[...document.querySelectorAll('.popup-models .model')].find(r => r.innerText.includes({PICK!r}))"
         await p.eval(f"{row}.scrollIntoView({{block: 'center'}})")
-        name = await p.eval(f"{row}.querySelector('span').childNodes[0].textContent.trim()")
+        name = await p.eval(f"{row}.innerText.replace(/\\s+/g, ' ').trim()")
         print("picking:", name)
         await p.mouse_click(row)
         await asyncio.sleep(0.8)

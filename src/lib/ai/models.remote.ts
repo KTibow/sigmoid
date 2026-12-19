@@ -1,52 +1,56 @@
 import { fn } from 'monoserve';
 import * as env from '$env/static/private';
 import { HACKCLUB_URL } from './catalog';
-import { MAX_PRICE_FACTOR, type Model, type ModelList } from './catalog';
+import { THINKING, type Model, type ModelList, type Route } from './catalog';
 
-const PM = 'https://kendell.dev/provider-mappings';
+// The data cosine's picker ranks on: endpoints with prices, speeds and efforts, and
+// Singularity Index scores by effort. Sigmoid uses its Hack Club and Anthropic endpoints.
+const BROKIE =
+  'https://raw.githubusercontent.com/trigonometry-app/brokierouter/refs/heads/main/models.json';
 
-type Host = Record<string, { model: string; pin?: string; free?: boolean; mode?: string }>;
-type Price = { input: number; output: number; host?: string; id?: string };
-type Info = {
+type BrokieProvider = {
+  provider: string;
+  /** "model;endpoint" */
+  model_id: string;
+  context_length: number;
+  per_mtok?: { prompt: number; completion: number };
+  input_modalities: string[];
+  output_modalities: string[];
+  tps?: number;
+  /** ms */
+  ttfb?: number;
+  reasoning_efforts: (string | null)[];
+};
+type BrokieModel = {
+  id: string;
   name: string;
-  input?: string[];
-  output?: string[];
-  reference_price?: Price;
-};
-type HackClubModels = { data: { id: string; context_length?: number }[] };
-type Speeds = {
-  models: Record<string, { tps: number; latency_ms?: number; input: number; output: number }[]>;
+  si?: Record<string, number> | null;
+  token_use_direct?: number;
+  token_use_thinking?: number;
+  providers: BrokieProvider[];
 };
 
-// Used when Hack Club is down: straight to Anthropic
-const ANTHROPIC_ONLY: Model[] = [
-  {
-    id: 'anthropic/claude-sonnet-5.5',
-    name: 'Claude Sonnet 5.5',
-    vendor: 'Anthropic',
-    native: 'claude-sonnet-5-5',
-    price: { input: 2, output: 10 },
-    context: 1_000_000,
-    vision: true,
-  },
-  {
-    id: 'anthropic/claude-opus-5.5',
-    name: 'Claude Opus 5.5',
-    vendor: 'Anthropic',
-    native: 'claude-opus-5-5',
-    price: { input: 4, output: 20 },
-    context: 1_000_000,
-    vision: true,
-  },
-  {
-    id: 'anthropic/claude-haiku-5.5',
-    name: 'Claude Haiku 5.5',
-    vendor: 'Anthropic',
-    native: 'claude-haiku-5-5',
-    price: { input: 0.1, output: 0.5 },
-    context: 1_000_000,
-    vision: true,
-  },
+const claude = (name: string, id: string, completion: number, efforts: string[]): BrokieModel => ({
+  id: `anthropic/${id.replace(/-(\d)-(\d)$/, '-$1.$2')}`,
+  name,
+  providers: [
+    {
+      provider: 'anthropic',
+      model_id: id,
+      context_length: 1_000_000,
+      per_mtok: { prompt: completion / 5, completion },
+      input_modalities: ['text', 'image'],
+      output_modalities: ['text'],
+      reasoning_efforts: efforts,
+    },
+  ],
+});
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+// Used when the model list is down: straight to Anthropic
+const ANTHROPIC_ONLY = [
+  claude('Claude Sonnet 5.5', 'claude-sonnet-5-5', 10, EFFORTS),
+  claude('Claude Opus 5.5', 'claude-opus-5-5', 20, EFFORTS),
+  claude('Claude Haiku 5.5', 'claude-haiku-5-5', 0.5, ['none', ...EFFORTS]),
 ];
 
 const getJSON = async <T>(url: string): Promise<T | undefined> => {
@@ -90,132 +94,15 @@ const isUp = async () => {
   return !((up.balanceRemaining ?? 1) <= 0 || (up.dailyKeyUsageRemaining ?? 1) <= 0);
 };
 
-const build = async (): Promise<ModelList> => {
-  const [hackclub, hosts, infos, speeds, priors, listed] = await Promise.all([
-    isUp(),
-    getJSON<Record<string, Host>>(`${PM}/model-hosts.json`),
-    getJSON<Record<string, Info>>(`${PM}/models.json`),
-    getJSON<Speeds>(`${PM}/speeds.json`),
-    getPriors(),
-    getJSON<HackClubModels>('https://ai.hackclub.com/proxy/v1/models'),
-  ]);
-  const contexts = new Map(listed?.data.map((m) => [m.id, m.context_length]));
-  const rows = hosts?.['ai.hackclub.com'];
-  if (!hackclub || !rows || !infos) return { hackclub: false, models: ANTHROPIC_ONLY };
-
-  const models: Model[] = [];
-  const measured: Record<string, { tps: number; ttfb: number }> = {};
-  for (const [id, row] of Object.entries(rows)) {
-    const info = infos[row.model];
-    // Skip floating aliases (duplicates), special modes, and non-chat models
-    if (!info || row.pin == 'floating' || row.mode || !info.output?.includes('text')) continue;
-    const ref = info.reference_price;
-    const [vendor, ...rest] = info.name.split(': ');
-    const model: Model = {
-      id,
-      name: rest.length ? rest.join(': ') : info.name,
-      vendor: rest.length ? vendor : '',
-      context: contexts.get(id) || undefined,
-      vision: info.input?.includes('image') ?? false,
-    };
-    if (row.free) {
-      model.free = true;
-      model.name += ' (free)';
-      model.price = { input: 0, output: 0 };
-    } else if (ref) {
-      model.price = { input: ref.input, output: ref.output };
-      if (ref.host == 'api.anthropic.com' && ref.id) model.native = ref.id;
-      const cap = (p: { input: number; output: number }) =>
-        p.input <= ref.input * MAX_PRICE_FACTOR && p.output <= ref.output * MAX_PRICE_FACTOR;
-      const best = (speeds?.models[row.model] || []).filter(cap).sort((a, b) => b.tps - a.tps)[0];
-      if (best)
-        measured[id] = { tps: best.tps, ttfb: (best.latency_ms ?? DEFAULT_TTFB * 1000) / 1000 };
-    }
-    models.push(model);
-  }
-  rate(models, rows, priors, measured);
-  return { hackclub: true, models };
-};
-
-// Score and speed, as cosine ranked models. Score: the Singularity Index (from mypriors.com) at the
-// effort a request with no effort set gets. Speed: seconds for a typical reply, ttfb + tokens / tps,
-// from speeds.json when it covers the model, else OpenRouter's medians from mypriors, else defaults.
-const PRIORS = 'https://mypriors.com/api/snapshot';
+// Scoring and speed, as in cosine's ModelPickerLogic
 const DEFAULT_TPS = 40;
-const DEFAULT_TTFB = 1;
+const DEFAULT_TTFB = 1000;
 const TOKENS = { direct: 100, thinking: 300 };
+// With no score at effort none, take the lowest score minus this
 const NONE_PENALTY = 5;
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-
-type Priors = {
-  byAlias: Map<string, string>;
-  si: Record<string, Record<string, number>>;
-  tps: Record<string, number>;
-  ttfb: Record<string, number>;
-  defaultEffort: Record<string, string>;
-  reasoning: Set<string>;
-};
-type Snapshot = {
-  snapshot: {
-    models: { id: string; reasoning?: boolean; aliases?: string[] }[];
-    variants: {
-      id: string;
-      modelId: string;
-      effort: string;
-      sourceModel?: { metadata?: { release?: { defaultEffort?: { slug: string } } } };
-    }[];
-    observations: { benchmarkId: string; variantId: string; value: number }[];
-  };
-};
-
-let priorsCache: { at: number; priors: Promise<Priors | undefined> } | undefined;
-const getPriors = () => {
-  if (!priorsCache || Date.now() - priorsCache.at > 60 * 60 * 1000) {
-    const priors = loadPriors();
-    priorsCache = { at: Date.now(), priors };
-    // Try again next time rather than keep a failure for an hour
-    priors.then((p) => p || (priorsCache = undefined));
-  }
-  return priorsCache.priors;
-};
-const loadPriors = async (): Promise<Priors | undefined> => {
-  let data: Snapshot | undefined;
-  try {
-    const r = await fetch(PRIORS, { signal: AbortSignal.timeout(30000) });
-    if (r.ok) data = await r.json();
-  } catch {}
-  if (!data) return undefined;
-  const { models, variants, observations } = data.snapshot;
-  const p: Priors = {
-    byAlias: new Map(),
-    si: {},
-    tps: {},
-    ttfb: {},
-    defaultEffort: {},
-    reasoning: new Set(),
-  };
-  for (const m of models) {
-    for (const a of [m.id, ...(m.aliases || [])])
-      if (!p.byAlias.has(a.toLowerCase())) p.byAlias.set(a.toLowerCase(), m.id);
-    if (m.reasoning) p.reasoning.add(m.id);
-  }
-  const variant = new Map(variants.map((v) => [v.id, v]));
-  for (const v of variants) {
-    const effort = v.sourceModel?.metadata?.release?.defaultEffort?.slug;
-    if (effort) p.defaultEffort[v.modelId] = effort;
-  }
-  for (const o of observations) {
-    const v = variant.get(o.variantId);
-    if (!v) continue;
-    if (o.benchmarkId == 'singularity-index') (p.si[v.modelId] ||= {})[v.effort] = o.value;
-    else if (o.benchmarkId == 'openrouter-tps') p.tps[v.modelId] = o.value;
-    else if (o.benchmarkId == 'openrouter-latency') p.ttfb[v.modelId] = o.value;
-  }
-  return p;
-};
-
-const thinks = (effort?: string) => effort != null && effort != 'none' && effort != 'minimal';
-const scoreAt = (si: Record<string, number>, effort?: string) => {
+const thinks = (effort?: string | null) =>
+  effort != null && effort != 'none' && effort != 'minimal';
+const scoreAt = (si: Record<string, number>, effort?: string | null) => {
   const values = Object.values(si);
   if (!thinks(effort)) return si.none ?? si.minimal ?? Math.min(...values) - NONE_PENALTY;
   if (si[effort!] != null) return si[effort!];
@@ -226,38 +113,76 @@ const scoreAt = (si: Record<string, number>, effort?: string) => {
   return si[nearest] ?? si.default ?? Math.max(...values);
 };
 
-const rate = (
-  models: Model[],
-  rows: Host,
-  priors: Priors | undefined,
-  measured: Record<string, { tps: number; ttfb: number }>,
-) => {
-  for (const m of models) {
-    const model = rows[m.id].model.replace(/:.*/, '');
-    const id = priors?.byAlias.get(model.toLowerCase()) ?? priors?.byAlias.get(model.split('/')[1]);
-    // We don't set an effort, so it's the model's default
-    const effort = id
-      ? (priors!.defaultEffort[id] ??
-        (priors!.si[id]?.default != null
-          ? 'default'
-          : priors!.reasoning.has(id)
-            ? 'medium'
-            : 'none'))
-      : undefined;
-    const si = id && priors!.si[id];
-    if (si) m.score = scoreAt(si, effort);
-    const { tps, ttfb } = measured[m.id] ?? {
-      tps: (id && priors!.tps[id]) || DEFAULT_TPS,
-      ttfb: (id && priors!.ttfb[id]) || DEFAULT_TTFB,
-    };
-    const tokens =
-      id && priors!.reasoning.has(id) && thinks(effort) ? TOKENS.thinking : TOKENS.direct;
-    m.speed = ttfb + tokens / tps;
-  }
+/** Each model as Direct and Thinking entries, each with the endpoints that can serve it */
+const variants = (brokie: BrokieModel[], hackclub: boolean): Model[] => {
   // Unscored models rank with the lowest score
-  const scores = models.map((m) => m.score).filter((s) => s != null);
-  const lowest = scores.length ? Math.min(...scores) : 0;
-  for (const m of models) m.score ??= lowest;
+  const lowest = Math.min(...brokie.flatMap((m) => Object.values(m.si || {})));
+  const unscored = Number.isFinite(lowest) ? lowest : 0;
+
+  const models: Model[] = [];
+  for (const m of brokie) {
+    if (m.id.endsWith(':batch')) continue;
+    const endpoints = m.providers.filter(
+      (p) =>
+        (p.provider == 'anthropic' || (hackclub && p.provider == 'hack-club')) &&
+        p.output_modalities.includes('text'),
+    );
+    if (!endpoints.length) continue;
+    const route = (p: BrokieProvider, effort: string | null, tokens: number): Route => {
+      const [id, tag] = p.model_id.split(';');
+      return {
+        via: p.provider == 'anthropic' ? 'anthropic' : 'hackclub',
+        id,
+        tag,
+        effort,
+        price: p.per_mtok?.completion,
+        context: p.context_length,
+        vision: p.input_modalities.includes('image'),
+        // At 0 tps, never the fastest (Infinity doesn't survive the trip to the browser)
+        speed: Math.min(
+          (p.ttfb ?? DEFAULT_TTFB) / 1000 + tokens / (p.tps ?? DEFAULT_TPS),
+          Number.MAX_VALUE,
+        ),
+      };
+    };
+    const score = (effort: string | null) =>
+      m.si && Object.keys(m.si).length ? scoreAt(m.si, effort) : unscored;
+
+    // Direct: the endpoint's first non-thinking effort
+    const direct = endpoints.flatMap((p) => {
+      const [effort] = p.reasoning_efforts.filter((e) => !thinks(e));
+      return effort === undefined ? [] : [route(p, effort, m.token_use_direct || TOKENS.direct)];
+    });
+    if (direct.length)
+      models.push({
+        id: m.id,
+        name: m.name,
+        thinking: false,
+        score: score(direct[0].effort!),
+        routes: direct,
+      });
+
+    // Thinking: at medium, as cosine picks, else the first effort there is
+    const efforts = endpoints.flatMap((p) => p.reasoning_efforts.filter(thinks)) as string[];
+    const effort = efforts.includes('medium') ? 'medium' : efforts[0];
+    if (effort)
+      models.push({
+        id: m.id + THINKING,
+        name: `${m.name} Thinking`,
+        thinking: true,
+        score: score(effort),
+        routes: endpoints
+          .filter((p) => p.reasoning_efforts.includes(effort))
+          .map((p) => route(p, effort, m.token_use_thinking || TOKENS.thinking)),
+      });
+  }
+  return models;
+};
+
+const build = async (): Promise<ModelList> => {
+  const [hackclub, brokie] = await Promise.all([isUp(), getJSON<BrokieModel[]>(BROKIE)]);
+  if (!brokie?.length) return { hackclub: false, models: variants(ANTHROPIC_ONLY, false) };
+  return { hackclub, models: variants(brokie, hackclub) };
 };
 
 let cache: { at: number; list: Promise<ModelList> } | undefined;

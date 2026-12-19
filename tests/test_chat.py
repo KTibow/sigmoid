@@ -55,9 +55,11 @@ async def main():
             r = requests()[-1]
             assert r["path"].startswith("/hackclub"), r["path"]
             body = r["body"]
-            print("hackclub body keys:", sorted(body), "provider:", body.get("provider"), "max_tokens:", body.get("max_tokens"))
+            print("hackclub body keys:", sorted(body), "provider:", body.get("provider"), "effort:", body.get("reasoning_effort"), "max_tokens:", body.get("max_tokens"))
             assert body["max_tokens"] and body["stream"]
-            assert body["provider"]["sort"] == "throughput"
+            # Endpoints fastest first and the effort, as cosine sends them
+            assert body["provider"]["order"] and body["provider"]["allow_fallbacks"] is False
+            assert body["reasoning_effort"] == "medium"
             # Fallback: Hack Club fails, Claude goes to Anthropic
             open(os.path.join(MOCK, "fail-hackclub"), "w").close()
             await p.click(by_text("button", "Search"))
@@ -70,7 +72,7 @@ async def main():
             print("anthropic headers:", {k: v for k, v in r["headers"].items() if k.lower().startswith(("anthropic", "x-api"))})
             print("anthropic body:", json.dumps({k: v for k, v in body.items() if k != "messages"}))
             print("anthropic messages:", json.dumps(body["messages"])[:400])
-            assert body["thinking"]["type"] == "adaptive"
+            assert body["thinking"]["type"] == "adaptive" and body["output_config"]["effort"] == "medium"
             assert body["tools"][0]["name"] == "web_search"
             assert "Anthropic" in reply
 

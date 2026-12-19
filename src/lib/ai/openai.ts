@@ -1,7 +1,7 @@
 // OpenAI chat-completions over SSE, as Hack Club speaks it.
 import proxy from './proxy.remote';
 import { readSSE } from './sse';
-import { HACKCLUB_URL, MAX_PRICE_FACTOR } from './catalog';
+import { HACKCLUB_URL, type Route } from './catalog';
 import { errorText, type Chunk, type GenerateOptions, type Turn } from './types';
 
 const convert = (turn: Turn) => {
@@ -14,9 +14,11 @@ const convert = (turn: Turn) => {
   };
 };
 
-export async function* streamHackClub(o: GenerateOptions): AsyncGenerator<Chunk> {
+/** One request over endpoints of one model at one effort, in order, as cosine's stacks went */
+export async function* streamHackClub(o: GenerateOptions, routes: Route[]): AsyncGenerator<Chunk> {
+  const { id, effort } = routes[0];
   const body: Record<string, any> = {
-    model: o.model.id,
+    model: id,
     messages: [
       ...(o.system ? [{ role: 'system', content: o.system }] : []),
       ...o.messages.map(convert),
@@ -24,15 +26,9 @@ export async function* streamHackClub(o: GenerateOptions): AsyncGenerator<Chunk>
     stream: true,
     max_tokens: o.maxTokens ?? 8000,
   };
-  const price = o.model.price;
-  if (price && !o.model.free) {
-    // "Nitro with max price": fastest endpoint that isn't much pricier than the reference
-    const cap = (n: number) => Math.round(n * MAX_PRICE_FACTOR * 1000) / 1000;
-    body.provider = {
-      sort: 'throughput',
-      max_price: { prompt: cap(price.input), completion: cap(price.output) },
-    };
-  }
+  if (effort) body.reasoning_effort = effort;
+  const order = routes.flatMap((r) => (r.tag ? [r.tag] : []));
+  if (order.length) body.provider = { order, allow_fallbacks: false };
   if (o.search) body.tools = [{ type: 'openrouter:web_search' }];
 
   const res = await proxy({ url: HACKCLUB_URL, body }, { signal: o.signal });
