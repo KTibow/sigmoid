@@ -539,8 +539,8 @@
     @apply --m3-headline-small;
     width: 9rem;
     height: 3.5rem;
-    border-radius: var(--m3-shape-full);
-    background-color: var(--m3c-surface-container-highest);
+    border-radius: var(--m3-shape-large);
+    outline: solid 1px var(--m3c-outline);
     text-align: center;
     letter-spacing: 0.15em;
     font-variant-numeric: tabular-nums;
