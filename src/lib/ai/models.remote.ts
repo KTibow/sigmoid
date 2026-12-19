@@ -1,4 +1,6 @@
 import { fn } from 'monoserve';
+import * as env from '$env/static/private';
+import { HACKCLUB_URL } from './catalog';
 import { MAX_PRICE_FACTOR, type Model, type ModelList } from './catalog';
 
 const PM = 'https://kendell.dev/provider-mappings';
@@ -56,11 +58,35 @@ const getJSON = async <T>(url: string): Promise<T | undefined> => {
   }
 };
 
+// /up is about Hack Club's own OpenRouter account. Our key has a daily spending cap too, which no
+// endpoint reports: Hack Club checks each request's estimated cost against it (402 when it doesn't
+// fit) before sending it on. A request with no messages is then refused upstream at no cost, so
+// this asks whether a big generation still fits today: 180k tokens at GLM 5.3's $1.40/M is $0.25.
+const PROBE = { model: 'z-ai/glm-5.3', messages: [], max_tokens: 180_000 };
+const keyHasBudget = async () => {
+  if (!env.HACKCLUB_KEY) return true;
+  try {
+    const r = await fetch(env.HACKCLUB_UPSTREAM || HACKCLUB_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.HACKCLUB_KEY}` },
+      body: JSON.stringify(PROBE),
+      signal: AbortSignal.timeout(8000),
+    });
+    const text = await r.text().catch(() => '');
+    return !(r.status == 402 || /spending limit/i.test(text));
+  } catch {
+    return true;
+  }
+};
+
 const isUp = async () => {
-  const up = await getJSON<{ balanceRemaining?: number; dailyKeyUsageRemaining?: number }>(
-    'https://ai.hackclub.com/up',
-  );
-  if (!up) return false;
+  const [up, budget] = await Promise.all([
+    getJSON<{ balanceRemaining?: number; dailyKeyUsageRemaining?: number }>(
+      'https://ai.hackclub.com/up',
+    ),
+    keyHasBudget(),
+  ]);
+  if (!up || !budget) return false;
   return !((up.balanceRemaining ?? 1) <= 0 || (up.dailyKeyUsageRemaining ?? 1) <= 0);
 };
 
