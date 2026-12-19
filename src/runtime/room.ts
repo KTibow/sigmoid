@@ -29,8 +29,9 @@ export const bindRoom = (room: Room, onPage: (data: unknown, from: string) => vo
   room.on('track', (e, from) => hold('track', [e, from]));
 };
 
+// The app gets a link it can use, not one it manages: the page starts and ends it, and
+// restarts the app when it does, so there's no code, close or 'close' here.
 export type AppRoom = {
-  readonly code: string;
   readonly id: string;
   readonly isHost: boolean;
   readonly peers: Peer[];
@@ -38,9 +39,7 @@ export type AppRoom = {
   on(event: 'message', fn: (data: any, from: string) => void): () => void;
   on(event: 'join' | 'leave', fn: (peer: Peer) => void): () => void;
   on(event: 'track', fn: (event: RTCTrackEvent, from: string) => void): () => void;
-  on(event: 'close', fn: (reason: string) => void): () => void;
   connection(peerId: string): RTCPeerConnection | undefined;
-  close(): void;
 };
 
 /** The app's view of the page's room. Its handlers go away with `subs` (when the app's document does). */
@@ -71,9 +70,6 @@ export const appRoom = (room: Room, subs: Set<() => void>): AppRoom => {
     return unsubscribe;
   };
   return Object.freeze({
-    get code() {
-      return room.code;
-    },
     get id() {
       return room.id;
     },
@@ -86,6 +82,5 @@ export const appRoom = (room: Room, subs: Set<() => void>): AppRoom => {
     send: (data: unknown, target?: SendTarget) => room.send({ app: data }, target),
     on: on as AppRoom['on'],
     connection: (peerId: string) => room.connection(peerId),
-    close: () => room.close(),
   });
 };

@@ -90,14 +90,10 @@
     const timer = setTimeout(() => r.peers.length && r.send(message), 300);
     return () => clearTimeout(timer);
   });
-  // An app asking for its room gets this one, which starts sharing if needed
+  // Apps get this room as sigmoid.room (or null without one); show() restarts them when it changes
   installRuntime({
     ...(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {}),
-    room: async () => {
-      if (room) return room;
-      if (viewing) throw new Error('Sharing ended');
-      return share();
-    },
+    room: () => room,
   });
 
   const errorMessage = (e: unknown) =>
@@ -266,6 +262,8 @@
 
   const show = (iframe: HTMLIFrameElement) => {
     $effect(() => {
+      // The app reads sigmoid.room once, so a link starting or ending starts it over
+      void room;
       const url = URL.createObjectURL(
         new Blob([withRuntime(inject(html, BOOT))], { type: 'text/html' }),
       );

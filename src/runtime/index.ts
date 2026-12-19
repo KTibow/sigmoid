@@ -19,12 +19,12 @@ export type SigmoidWebFrame = {
 export type Sigmoid = {
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   web(url: string, element?: Element): Promise<SigmoidWebFrame>;
-  /** The page's room (the one its share code opens), started if needed */
-  room(): Promise<AppRoom>;
+  /** The link to others using this app, or null when there's none (the page restarts the app when that changes) */
+  readonly room: AppRoom | null;
 };
 
-/** Gives apps the page's room; without one, apps can't be multiplayer */
-let getRoom: (() => Promise<Room>) | undefined;
+/** The page's room right now, if it has one */
+let getRoom: (() => Room | undefined) | undefined;
 
 const KEY = '__sigmoidRuntime';
 
@@ -33,13 +33,11 @@ const attach = (win: Window & typeof globalThis): Sigmoid => {
   // edit and while generating), so only the app's handlers go away with it.
   const subs = new Set<() => void>();
   win.addEventListener('pagehide', () => subs.forEach((off) => off()));
+  const room = getRoom?.();
   return Object.freeze({
     fetch: (input, init) => import('./fetch').then((m) => m.tunnelFetch(win, input, init)),
     web: (url, element) => import('./web').then((m) => m.openWeb(win, url, element)),
-    room: async () => {
-      if (!getRoom) throw new Error("Multiplayer isn't available here");
-      return appRoom(await getRoom(), subs);
-    },
+    room: room ? appRoom(room, subs) : null,
   });
 };
 
@@ -47,7 +45,7 @@ const attach = (win: Window & typeof globalThis): Sigmoid => {
 export const installRuntime = ({
   room,
   ...options
-}: Partial<typeof config> & { room?: () => Promise<Room> } = {}) => {
+}: Partial<typeof config> & { room?: () => Room | undefined } = {}) => {
   Object.assign(config, options);
   getRoom = room;
   (window as any)[KEY] = { attach };

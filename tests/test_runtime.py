@@ -1,5 +1,5 @@
 """The app runtime: sigmoid.fetch, sigmoid.web and sigmoid.room in a generated app, across two browsers
-(the app's room is the page's share room, so one code opens both).
+(sigmoid.room is the page's share room or null, and the app restarts when that changes).
 Usage: uv run --with websockets python tests/test_runtime.py BASE_URL mockdir"""
 
 import asyncio
@@ -41,49 +41,45 @@ async def main():
         print("log:", await h.eval(f"[...{FRAME}.querySelectorAll('#log li')].map(l => l.textContent)"))
         await h.shot("runtime-app")
 
-        # One code for both: the app asking for its room starts the page's share
-        await h.eval(f"{FRAME}.querySelector('#room-btn').click()")
-        await h.wait(f"{text('#room')}?.includes('as host')", 30)
-        code = (await h.eval(text("#room"))).split()[1]
-        bar = await h.eval("document.querySelector('.bottom-bar .live b')?.textContent")
-        print("app room:", await h.eval(text("#room")), "| share code:", bar)
-        assert bar == code
+        assert await h.eval(text("#room")) == "room: none"
+        log = lambda: f"[...{FRAME}.querySelectorAll('#log li')].map(l => l.textContent)"
 
-        # The guest joins with that one code, gets the app and is already in its room
+        # Sharing gives the app its link: the app restarts with sigmoid.room set
+        await h.click("[...document.querySelectorAll('.bottom-bar button')].find(b => b.textContent.trim() == 'Share')")
+        await h.wait(f"{text('#room')} == 'room: host host'", 30)
+        code = await h.eval("document.querySelector('.bottom-bar .live b')?.textContent")
+        print("host app:", await h.eval(text("#room")), "| share code:", code)
+
+        # The guest joins with that one code and its app starts already linked
         await g.goto(BASE + f"/code?join={code}")
         await g.wait(f"{FRAME}?.title == 'Runtime test'", 40)
         await g.wait(f"{text('#f')} && !{text('#f')}.includes('waiting')", 40)
         print("guest", await g.eval(text("#f")))
-        await g.eval(f"{FRAME}.querySelector('#room-btn').click()")
-        log = lambda: f"[...{FRAME}.querySelectorAll('#log li')].map(l => l.textContent)"
         await g.wait(f"{log()}.includes('got echo hello from host') && {log()}.includes('track: video')", 40)
         guest_log = await g.eval(log())
         host_log = await h.eval(log())
         print("guest room:", await g.eval(text("#room")), guest_log)
         print("host log:", host_log)
-        # 'welcome' was sent before the guest's app asked for the room; it was kept for it
+        # 'welcome' was sent before the guest's app loaded; it was kept for it
         assert "got welcome from host" in guest_log
         assert any(l.startswith("got hello from ") for l in host_log)
-        assert await g.eval(text("#room")) == f"room: {code} as " + host_log[0].split()[-1]
+        assert await g.eval(text("#room")) == "room: " + host_log[0].split()[-1]
         await g.shot("runtime-guest")
 
-        # Re-rendering the app (any edit) keeps the room: it belongs to the page
+        # An edit restarts both apps on the same link
         await h.click("document.querySelector('.bottom-bar [title=\"HTML\"]')")
         await h.eval("(t => { t.value = t.value.replace('Runtime test', 'Runtime test 2'); t.dispatchEvent(new Event('input', {bubbles: true})) })(document.querySelector('textarea.html'))")
         await h.click("document.querySelector('.bottom-bar [title=\"App\"]')")
         await g.wait(f"{FRAME}?.title == 'Runtime test 2'", 20)
-        print("guest got the edit; host still live:", await h.eval("document.querySelector('.bottom-bar .live')?.textContent.trim()"))
-        await h.eval(f"{FRAME}.querySelector('#room-btn').click()")
-        await h.wait(f"{text('#room')}?.includes('as host')", 10)
-        await g.eval(f"{FRAME}.querySelector('#room-btn').click()")
+        await h.wait(f"{text('#room')} == 'room: host host'", 10)
         await g.wait(f"{log()}.includes('got echo hello from host')", 20)
-        print("after edit, same code:", await h.eval(text("#room")), "| guest:", await g.eval(log()))
-        assert code in await h.eval(text("#room"))
+        print("after edit:", await h.eval(text("#room")), "| guest:", await g.eval(log()))
 
-        # Stopping the share closes the app's room for both
+        # Stopping the share restarts both apps unlinked
         await h.click("document.querySelector('.bottom-bar button[title=\"Stop sharing\"]')")
-        await g.wait(f"{log()}.some(l => l.startsWith('closed'))", 30)
-        print("guest after stop:", await g.eval(log()), "|", await g.eval("document.querySelector('.bottom-bar .live')?.textContent.trim()"))
+        await h.wait(f"{text('#room')} == 'room: none'", 10)
+        await g.wait(f"{text('#room')} == 'room: none'", 30)
+        print("guest after stop:", await g.eval(text("#room")), "|", await g.eval("document.querySelector('.bottom-bar .live')?.textContent.trim()"))
         print("console:", [c for c in h.console + g.console if "vite" not in c][:10])
 
 
