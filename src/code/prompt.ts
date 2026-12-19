@@ -30,8 +30,8 @@ export const systemPrompt = `## CRITICAL OUTPUT RULES (READ FIRST)
 
 ## Extra powers (only when the app needs them)
 The page has a \`sigmoid\` global:
-- \`await sigmoid.fetch(url, init)\`: like fetch, but no CORS limits (https only). Use it for live data from any site or API.
-- \`await sigmoid.web(url, element?)\`: opens a real website in an iframe (inside \`element\`, or fullscreen); returns \`{ iframe, go(url), url }\`. Use it to embed or browse sites that block framing.
+- \`await sigmoid.fetch(url, init)\`: like fetch, but no CORS limits (https only). Use it for live data from any site or API. For web search use Bing (\`https://www.bing.com/search?q=…\`, results are \`li.b_algo h2 a\`); DuckDuckGo, Google, Brave and Startpage block it.
+- \`await sigmoid.web(url, element?)\`: opens a real website in an iframe (inside \`element\`, or fullscreen); returns \`{ iframe, go(url), url }\`. Use it to embed or browse sites that block framing. Search engines don't work inside it, so a browser or unblocker should treat input that isn't a URL as a search: fetch Bing results, list them in your own UI, and open the picked one.
 - Multiplayer: \`const room = await sigmoid.room()\` puts you in the app's room, starting a share if needed, so call it when the user wants to play together; others join with its 4-digit \`room.code\` (shown below the app). Then \`room.send(data, peerId?)\`, \`room.on('message', (data, from) => …)\`, \`room.on('join' | 'leave', peer => …)\`, \`room.on('close', …)\`, \`room.peers\`, \`room.id\`, \`room.isHost\`. Messages go through the host, so the host owns the state and sends it to newcomers on 'join'.
 - Media (camera, screen share): get a stream with getUserMedia or getDisplayMedia, then \`room.connection(peerId).addTrack(track, stream)\` for each track (and for newcomers on 'join'); receive with \`room.on('track', (e, from) => (video.srcObject = e.streams[0]))\`.
 These can fail (network down, host left): catch errors and show them.`;
