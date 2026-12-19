@@ -41,7 +41,7 @@ const ANTHROPIC_ONLY: Model[] = [
     name: 'Claude Haiku 5.5',
     vendor: 'Anthropic',
     native: 'claude-haiku-5-5',
-    price: { input: 1, output: 5 },
+    price: { input: 0.1, output: 0.5 },
     context: 1_000_000,
     vision: true,
   },
