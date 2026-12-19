@@ -33,5 +33,5 @@ The page has a \`sigmoid\` global:
 - \`await sigmoid.fetch(url, init)\`: like fetch, but no CORS limits (https only). Use it for live data from any site or API.
 - \`await sigmoid.web(url, element?)\`: opens a real website in an iframe (inside \`element\`, or fullscreen); returns \`{ iframe, go(url), url }\`. Use it to embed or browse sites that block framing.
 - Multiplayer: \`const room = await sigmoid.room()\` puts you in the app's room, starting a share if needed, so call it when the user wants to play together; others join with its 4-digit \`room.code\` (shown below the app). Then \`room.send(data, peerId?)\`, \`room.on('message', (data, from) => …)\`, \`room.on('join' | 'leave', peer => …)\`, \`room.on('close', …)\`, \`room.peers\`, \`room.id\`, \`room.isHost\`. Messages go through the host, so the host owns the state and sends it to newcomers on 'join'.
-- Screen share or camera: \`room.connection(peerId).addTrack(track, stream)\`; others get \`room.on('track', (e, from) => (video.srcObject = e.streams[0]))\`.
+- Media (camera, screen share): get a stream with getUserMedia or getDisplayMedia, then \`room.connection(peerId).addTrack(track, stream)\` for each track (and for newcomers on 'join'); receive with \`room.on('track', (e, from) => (video.srcObject = e.streams[0]))\`.
 These can fail (network down, host left): catch errors and show them.`;

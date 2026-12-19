@@ -14,7 +14,7 @@
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
   import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
-  import { getApp, inject, newAppId, saveApp, userdata } from '/lib/apps';
+  import { getApp, inject, newAppId, saveApp } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
   import { host, join, type Room } from '/lib/mp/sigmoid.js';
   import { bindRoom, installRuntime, withRuntime } from '../runtime';
@@ -231,7 +231,7 @@
         }
       }
       html = clean(full);
-      if (!html) throw new Error("The model didn't write any HTML");
+      if (!html) throw new Error('No HTML');
       prompts = [...prompts, text];
       finished = true;
     } catch (e) {
@@ -243,10 +243,7 @@
       if (id == appId) {
         // An unfinished generation goes back to the last good version, if there was one
         if (!finished && before) html = before;
-        if (html) {
-          save();
-          userdata.sync?.(`apps/${id}`);
-        }
+        if (html) save();
       }
     }
   };
