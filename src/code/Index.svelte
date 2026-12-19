@@ -297,7 +297,7 @@
           ? (thoughts
               .match(/\*\*([^*\n]+)\*\*/g)
               ?.at(-1)
-              ?.slice(2, -2) ?? 'Thinking')
+              ?.slice(2, -2) ?? `Thinking · ${(thoughts.length / 1000).toFixed(1)}k characters`)
           : 'Connecting',
   );
 </script>
@@ -523,6 +523,8 @@
   .input {
     flex: 1;
     align-self: flex-end;
+    /* Wins over the inline height set while typing; past it, the text scrolls */
+    max-height: 50dvh;
     padding-inline: 1rem;
     resize: none;
     @apply --m3-focus-none;
