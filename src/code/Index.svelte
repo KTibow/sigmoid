@@ -3,6 +3,8 @@
   import iconCode from '@ktibow/iconset-material-symbols/code-rounded';
   import iconSend from '@ktibow/iconset-material-symbols/send-rounded';
   import iconStop from '@ktibow/iconset-material-symbols/stop-rounded';
+  import iconLive from '@ktibow/iconset-material-symbols/sensors-rounded';
+  import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
   import { Icon, snackbar } from 'm3-svelte';
   import Nav from '/lib/Nav.svelte';
   import ModelPicker from '/lib/ModelPicker.svelte';
@@ -11,6 +13,7 @@
   import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
   import { getApp, inject, newAppId, saveApp, userdata } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
+  import { host, join, type Room } from '/lib/mp/sigmoid.js';
   import { systemPrompt } from './prompt';
 
   let id: string | undefined = $state();
@@ -30,6 +33,7 @@
       return;
     }
     aborter?.abort();
+    leave();
     id = appId;
     html = app.html;
     prompts = app.prompts;
@@ -39,7 +43,84 @@
     const hash = location.hash.slice(1);
     if (hash && hash != id) open(hash);
   };
-  fromHash();
+
+  // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it changes)
+  const SHARE = 'sigmoid-share';
+  let room: Room | undefined = $state.raw();
+  let starting = $state(false);
+  let viewers = $state(0);
+  /** The code of someone else's app being viewed */
+  let viewing: string | undefined = $state();
+  let joining = $state(false);
+
+  const leave = () => {
+    room?.close();
+    room = undefined;
+    viewing = undefined;
+  };
+  const shareLive = async () => {
+    starting = true;
+    try {
+      const r = (room = await host({ app: SHARE }));
+      r.on('join', (peer) => {
+        viewers = r.peers.length;
+        r.send({ type: 'app', html, prompts: $state.snapshot(prompts) }, peer.id);
+      });
+      r.on('leave', () => (viewers = r.peers.length));
+      r.on('close', () => {
+        if (room == r) room = undefined;
+        viewers = 0;
+      });
+    } catch (e) {
+      snackbar(`Couldn't start sharing: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      starting = false;
+    }
+  };
+  $effect(() => {
+    if (!room?.isHost) return;
+    const r = room;
+    const message = { type: 'app', html, prompts: $state.snapshot(prompts) };
+    const timer = setTimeout(() => r.peers.length && r.send(message), 300);
+    return () => clearTimeout(timer);
+  });
+
+  const view = async (code: string) => {
+    viewing = code;
+    joining = true;
+    tab = 'output';
+    try {
+      const r = (room = await join(code, { app: SHARE }));
+      r.on('message', (m) => {
+        if (viewing && !aborter && m?.type == 'app' && typeof m.html == 'string') {
+          html = m.html;
+          prompts = Array.isArray(m.prompts) ? m.prompts : [];
+          joining = false;
+        }
+      });
+      r.on('close', () => {
+        if (room != r) return;
+        room = undefined;
+        if (viewing) snackbar('They stopped sharing. You can still save a copy.');
+      });
+    } catch (e) {
+      snackbar(`Couldn't load ${code}: ${e instanceof Error ? e.message : e}`);
+      viewing = undefined;
+      joining = false;
+      tab = 'placeholder';
+      history.replaceState(null, '', '/code');
+    }
+  };
+  /** Viewing someone else's app, then changing it, makes it your own copy */
+  const own = () => {
+    if (!viewing) return;
+    leave();
+    save();
+  };
+
+  const joinCode = new URLSearchParams(location.search).get('join');
+  if (joinCode && /^\d{4}$/.test(joinCode)) view(joinCode);
+  else fromHash();
 
   const save = () => {
     if (!html.trim()) return;
@@ -65,6 +146,7 @@
 
   const submit = async (text: string, isClick = false) => {
     if (aborter) return;
+    own();
     const controller = (aborter = new AbortController());
     const appId = id;
     if (tab == 'placeholder') tab = 'output';
@@ -174,14 +256,16 @@
   };
 
   let progress = $derived(
-    written > 0
-      ? `Writing · ${(written / 1000).toFixed(1)}k characters`
-      : thoughts
-        ? (thoughts
-            .match(/\*\*([^*\n]+)\*\*/g)
-            ?.at(-1)
-            ?.slice(2, -2) ?? 'Thinking')
-        : 'Connecting',
+    joining
+      ? `Loading ${viewing}`
+      : written > 0
+        ? `Writing · ${(written / 1000).toFixed(1)}k characters`
+        : thoughts
+          ? (thoughts
+              .match(/\*\*([^*\n]+)\*\*/g)
+              ?.at(-1)
+              ?.slice(2, -2) ?? 'Thinking')
+          : 'Connecting',
   );
 </script>
 
@@ -208,10 +292,10 @@
       placeholder={thoughts || 'HTML'}
       spellcheck="false"
       bind:value={html}
-      oninput={saveSoon}
+      oninput={() => (own(), saveSoon())}
       readonly={Boolean(aborter)}></textarea>
   {/if}
-  {#if aborter}
+  {#if aborter || joining}
     <div class="progress"><TextLoader text={progress} /></div>
   {/if}
 </main>
@@ -237,6 +321,23 @@
       window.addEventListener('keydown', keydown);
       return () => window.removeEventListener('keydown', keydown);
     }}></textarea>
+  {#if viewing}
+    <span class="live">{room ? `Viewing ${viewing}` : 'Sharing ended'}</span>
+    <button class="pill m3-layer" disabled={!html} onclick={own}>Save a copy</button>
+  {:else if room}
+    <span class="live" title="Others can load this with the code">
+      <Icon icon={iconLive} />
+      Live · <b>{room.code}</b> · {viewers} watching
+    </span>
+    <button class="icon m3-layer" title="Stop sharing" onclick={leave}>
+      <Icon icon={iconClose} />
+    </button>
+  {:else if html && tab != 'placeholder'}
+    <button class="pill m3-layer" disabled={starting || Boolean(aborter)} onclick={shareLive}>
+      <Icon icon={iconLive} />
+      {starting ? 'Starting' : 'Share live'}
+    </button>
+  {/if}
   {#if tab != 'placeholder'}
     <div class="segments">
       <button
@@ -327,6 +428,41 @@
     padding-inline: 1rem;
     resize: none;
     @apply --m3-focus-none;
+  }
+  .pill {
+    @apply --m3-label-large;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 2.5rem;
+    padding-inline: 0.75rem;
+    margin-inline-end: 0.5rem;
+    border-radius: var(--m3-shape-full);
+    color: var(--m3c-primary);
+    &:disabled {
+      opacity: 0.38;
+      color: var(--m3c-on-surface);
+    }
+  }
+  .live {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 2.5rem;
+    padding-inline: 0.75rem;
+    margin-inline-end: 0.25rem;
+    border-radius: var(--m3-shape-full);
+    background-color: var(--m3c-primary-container);
+    color: var(--m3c-on-primary-container);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .icon {
+    display: flex;
+    padding: 0.5rem;
+    margin-inline-end: 0.5rem;
+    border-radius: var(--m3-shape-full);
+    color: var(--m3c-on-surface-variant);
   }
   .segments {
     display: flex;

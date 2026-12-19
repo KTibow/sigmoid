@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from cdp import Browser, by_text  # noqa: E402
 
 BASE = sys.argv[1]
-MOCK = sys.argv[2] if len(sys.argv) > 2 else None
-PROMPT = sys.argv[3] if len(sys.argv) > 3 else "a counter"
+MOCK = sys.argv[2] if len(sys.argv) > 2 and __name__ == "__main__" else None
+PROMPT = sys.argv[3] if len(sys.argv) > 3 and __name__ == "__main__" else "a counter"
 
 FRAME = "document.querySelector('main iframe')?.contentDocument"
 IDLE = "document.querySelector('.bottom-bar .send')?.title == 'Send'"
@@ -157,4 +157,5 @@ async def main():
         print("console:", [c for c in p.console if "monoidentity" not in c and "vite" not in c][:5])
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
