@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@mercuryworkshop/scramjet-controller@0.0.9': 52fee8ff27d88ed3681310b30a51530ef4f686f9fcfefd6e621ae5d410812394
+  '@mercuryworkshop/scramjet-controller@0.0.9': d4dcc0de0ceae5001a13de3a4105de47f013e123d51e5d0e7a5a42ecfcd60b50
 
 importers:
 
@@ -25,7 +25,7 @@ importers:
         version: 2.0.2-alpha
       '@mercuryworkshop/scramjet-controller':
         specifier: 0.0.9
-        version: 0.0.9(patch_hash=52fee8ff27d88ed3681310b30a51530ef4f686f9fcfefd6e621ae5d410812394)
+        version: 0.0.9(patch_hash=d4dcc0de0ceae5001a13de3a4105de47f013e123d51e5d0e7a5a42ecfcd60b50)
       '@sveltejs/vite-plugin-svelte':
         specifier: ^6.2.4
         version: 6.2.4(svelte@5.61.1)(vite@7.3.8(@types/node@26.6.12))
@@ -1158,7 +1158,7 @@ snapshots:
 
   '@mercuryworkshop/proxy-transports@1.0.2': {}
 
-  '@mercuryworkshop/scramjet-controller@0.0.9(patch_hash=52fee8ff27d88ed3681310b30a51530ef4f686f9fcfefd6e621ae5d410812394)':
+  '@mercuryworkshop/scramjet-controller@0.0.9(patch_hash=d4dcc0de0ceae5001a13de3a4105de47f013e123d51e5d0e7a5a42ecfcd60b50)':
     dependencies:
       '@mercuryworkshop/proxy-transports': 1.0.2
       '@mercuryworkshop/scramjet': 2.0.2-alpha
