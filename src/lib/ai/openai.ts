@@ -17,7 +17,10 @@ const convert = (turn: Turn) => {
 export async function* streamHackClub(o: GenerateOptions): AsyncGenerator<Chunk> {
   const body: Record<string, any> = {
     model: o.model.id,
-    messages: [...(o.system ? [{ role: 'system', content: o.system }] : []), ...o.messages.map(convert)],
+    messages: [
+      ...(o.system ? [{ role: 'system', content: o.system }] : []),
+      ...o.messages.map(convert),
+    ],
     stream: true,
     max_tokens: o.maxTokens ?? 8000,
   };
@@ -60,14 +63,16 @@ export async function* streamHackClub(o: GenerateOptions): AsyncGenerator<Chunk>
       if (url) yield { type: 'text', delta: `\n\n![Generated image](${url})\n\n` };
     }
     for (const a of delta.annotations || []) {
-      if (a.type == 'url_citation') sources.set(a.url_citation.url, a.url_citation.title || a.url_citation.url);
+      if (a.type == 'url_citation')
+        sources.set(a.url_citation.url, a.url_citation.title || a.url_citation.url);
     }
     if (choice.finish_reason == 'error') throw new Error('The model stopped with an error');
   }
   if (sources.size) {
     yield {
       type: 'text',
-      delta: '\n\n**Sources**\n' + [...sources].map(([url, title]) => `- [${title}](${url})`).join('\n'),
+      delta:
+        '\n\n**Sources**\n' + [...sources].map(([url, title]) => `- [${title}](${url})`).join('\n'),
     };
   }
 }

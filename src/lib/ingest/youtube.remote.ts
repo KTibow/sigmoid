@@ -54,7 +54,9 @@ export default fn(string(), async (id) => {
     );
   }
   if (status && status != 'OK') {
-    fail(`YouTube says ${status}${player.playabilityStatus?.reason ? `: ${player.playabilityStatus.reason}` : ''}`);
+    fail(
+      `YouTube says ${status}${player.playabilityStatus?.reason ? `: ${player.playabilityStatus.reason}` : ''}`,
+    );
   }
   if (!player.videoDetails) fail('YouTube sent no video details');
 

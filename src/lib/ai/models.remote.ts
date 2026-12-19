@@ -5,14 +5,41 @@ const PM = 'https://kendell.dev/provider-mappings';
 
 type Host = Record<string, { model: string; pin?: string; free?: boolean; mode?: string }>;
 type Price = { input: number; output: number; host?: string; id?: string };
-type Info = { name: string; input?: string[]; output?: string[]; hosts?: number; reference_price?: Price };
+type Info = {
+  name: string;
+  input?: string[];
+  output?: string[];
+  hosts?: number;
+  reference_price?: Price;
+};
 type Speeds = { models: Record<string, { tps: number; input: number; output: number }[]> };
 
 // Used when Hack Club is down: straight to Anthropic
 const ANTHROPIC_ONLY: Model[] = [
-  { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', vendor: 'Anthropic', native: 'claude-sonnet-5-5', price: { input: 2, output: 10 }, vision: true },
-  { id: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5', vendor: 'Anthropic', native: 'claude-opus-5-5', price: { input: 4, output: 20 }, vision: true },
-  { id: 'anthropic/claude-haiku-5.5', name: 'Claude Haiku 5.5', vendor: 'Anthropic', native: 'claude-haiku-5-5', price: { input: 1, output: 5 }, vision: true },
+  {
+    id: 'anthropic/claude-sonnet-5.5',
+    name: 'Claude Sonnet 5.5',
+    vendor: 'Anthropic',
+    native: 'claude-sonnet-5-5',
+    price: { input: 2, output: 10 },
+    vision: true,
+  },
+  {
+    id: 'anthropic/claude-opus-5.5',
+    name: 'Claude Opus 5.5',
+    vendor: 'Anthropic',
+    native: 'claude-opus-5-5',
+    price: { input: 4, output: 20 },
+    vision: true,
+  },
+  {
+    id: 'anthropic/claude-haiku-5.5',
+    name: 'Claude Haiku 5.5',
+    vendor: 'Anthropic',
+    native: 'claude-haiku-5-5',
+    price: { input: 1, output: 5 },
+    vision: true,
+  },
 ];
 
 const getJSON = async <T>(url: string): Promise<T | undefined> => {

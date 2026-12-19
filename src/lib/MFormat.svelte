@@ -334,9 +334,13 @@
     {/if}
   {:else if type == 'header'}
     {@const [, hashes, content] = text.match(/^(#+) (.+)$/)!}
-    <svelte:element this={`h${hashes.length}`} class="chunk pre-wrap" style:margin-left={marginLeft}
-      >{#each parseInline(content) as html}{@html html}{/each}</svelte:element
+    <svelte:element
+      this={`h${hashes.length}`}
+      class="chunk pre-wrap"
+      style:margin-left={marginLeft}
     >
+      {#each parseInline(content) as html}{@html html}{/each}
+    </svelte:element>
   {:else if type == 'kbox'}
     {@const content = text.split('\n').slice(1, -1).join('\n')}
     <h2 class="chunk box">{content}</h2>
@@ -356,9 +360,9 @@
         {#each grid as row, rowIndex}
           <tr>
             {#each row as cell, cellIndex (cellIndex)}
-              <svelte:element this={rowIndex == 0 ? 'th' : 'td'} class="pre-wrap"
-                >{#each parseInline(cell) as html}{@html html}{/each}</svelte:element
-              >
+              <svelte:element this={rowIndex == 0 ? 'th' : 'td'} class="pre-wrap">
+                {#each parseInline(cell) as html}{@html html}{/each}
+              </svelte:element>
             {/each}
           </tr>
         {/each}

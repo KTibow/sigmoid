@@ -17,10 +17,8 @@
   import { Icon } from 'm3-svelte';
   import { isHotkey } from '../focus';
 
-  let {
-    abort,
-    submit = (_) => {},
-  }: { abort?: () => void; submit?: (text: string) => void } = $props();
+  let { abort, submit = (_) => {} }: { abort?: () => void; submit?: (text: string) => void } =
+    $props();
   let field: HTMLTextAreaElement;
   let usedContents = $derived(abort ? '' : $omniContent.trim());
 
@@ -105,8 +103,7 @@
       $omniContent = '';
       submit(contents);
     }
-  }}
-></textarea>
+  }}></textarea>
 {#if abort}
   <button class="m3-layer" onclick={abort}>
     <Icon icon={iconStop} />

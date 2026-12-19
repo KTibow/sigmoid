@@ -16,7 +16,9 @@ const block = (p: Part) => {
 const convert = (turns: Turn[]) => {
   const messages = turns.map((t) => ({
     role: t.role,
-    content: (typeof t.content == 'string' ? [{ type: 'text', text: t.content }] : t.content.map(block)) as any[],
+    content: (typeof t.content == 'string'
+      ? [{ type: 'text', text: t.content }]
+      : t.content.map(block)) as any[],
   }));
   // Cache everything up to the newest turn
   const last = messages.at(-1)?.content.at(-1);
@@ -36,11 +38,16 @@ export async function* streamAnthropic(o: GenerateOptions): AsyncGenerator<Chunk
       ? { type: 'enabled', budget_tokens: 16000 }
       : { type: 'adaptive', display: 'summarized' },
   };
-  if (o.system) body.system = [{ type: 'text', text: o.system, cache_control: { type: 'ephemeral' } }];
+  if (o.system)
+    body.system = [{ type: 'text', text: o.system, cache_control: { type: 'ephemeral' } }];
   if (o.search) {
     const current = /^claude-(opus|sonnet)-/.test(model) && !legacy;
     body.tools = [
-      { type: current ? 'web_search_20260209' : 'web_search_20250305', name: 'web_search', max_uses: 5 },
+      {
+        type: current ? 'web_search_20260209' : 'web_search_20250305',
+        name: 'web_search',
+        max_uses: 5,
+      },
     ];
   }
 
@@ -60,7 +67,8 @@ export async function* streamAnthropic(o: GenerateOptions): AsyncGenerator<Chunk
       const d = e.delta;
       if (d.type == 'text_delta') yield { type: 'text', delta: d.text };
       else if (d.type == 'thinking_delta') yield { type: 'reasoning', delta: d.thinking };
-      else if (d.type == 'input_json_delta' && blocks[e.index]) blocks[e.index].json += d.partial_json;
+      else if (d.type == 'input_json_delta' && blocks[e.index])
+        blocks[e.index].json += d.partial_json;
       else if (d.type == 'citations_delta' && d.citation?.url) {
         sources.set(d.citation.url, d.citation.title || d.citation.url);
       }
@@ -80,7 +88,8 @@ export async function* streamAnthropic(o: GenerateOptions): AsyncGenerator<Chunk
   if (sources.size) {
     yield {
       type: 'text',
-      delta: '\n\n**Sources**\n' + [...sources].map(([url, title]) => `- [${title}](${url})`).join('\n'),
+      delta:
+        '\n\n**Sources**\n' + [...sources].map(([url, title]) => `- [${title}](${url})`).join('\n'),
     };
   }
 }

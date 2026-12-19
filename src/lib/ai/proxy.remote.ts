@@ -22,9 +22,7 @@ const lastUserText = (body: any) => {
   const last = (body.messages as any[] | undefined)?.filter((m) => m.role == 'user').at(-1);
   if (!last) return '';
   if (typeof last.content == 'string') return last.content;
-  return (last.content as any[])
-    .map((p) => (p.type == 'text' ? p.text : `[${p.type}]`))
-    .join('\n');
+  return (last.content as any[]).map((p) => (p.type == 'text' ? p.text : `[${p.type}]`)).join('\n');
 };
 
 const log = (body: any, host: string, status: number | string) => {

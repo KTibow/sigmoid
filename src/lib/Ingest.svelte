@@ -48,7 +48,8 @@
 </script>
 
 <svelte:window
-  onpaste={(e) => !shift && e.clipboardData && process(e.clipboardData, () => e.preventDefault(), 'Paste')}
+  onpaste={(e) =>
+    !shift && e.clipboardData && process(e.clipboardData, () => e.preventDefault(), 'Paste')}
   ondrop={(e) =>
     e.dataTransfer &&
     e.dataTransfer.effectAllowed != 'copy' &&

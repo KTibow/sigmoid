@@ -11,10 +11,18 @@
     <ul id="log"></ul>
     <script>
       const $ = (id) => document.getElementById(id);
-      const log = (t) => $('log').append(Object.assign(document.createElement('li'), { textContent: t }));
+      const log = (t) =>
+        $('log').append(Object.assign(document.createElement('li'), { textContent: t }));
       sigmoid
         .fetch('https://example.com/')
-        .then((r) => r.text().then((t) => ($('f').textContent = `fetch: ${r.status} ${t.match(/<title>(.*?)<\/title>/)[1]}`)))
+        .then((r) =>
+          r
+            .text()
+            .then(
+              (t) =>
+                ($('f').textContent = `fetch: ${r.status} ${t.match(/<title>(.*?)<\/title>/)[1]}`),
+            ),
+        )
         .catch((e) => ($('f').textContent = 'fetch error: ' + e.message));
       sigmoid.web('https://example.com/', $('web')).catch((e) => log('web error: ' + e.message));
       let room;
