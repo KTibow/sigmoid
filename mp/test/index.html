@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sigmoid test</title>
+<script type="module">
+  // Test harness: exposes the library and records every room event in window.ev.
+  import * as sg from "/dist/sigmoid.js";
+  window.sg = sg;
+  window.ev = [];
+  window.watch = (room) => {
+    window.room = room;
+    const t = () => performance.now();
+    room.on("message", (data, from) => ev.push({ e: "message", from, data, t: t() }));
+    room.on("join", (p) => ev.push({ e: "join", peer: p, t: t() }));
+    room.on("leave", (p) => ev.push({ e: "leave", peer: p, t: t() }));
+    room.on("track", (e, from) => ev.push({ e: "track", from, kind: e.track.kind, t: t() }));
+    room.on("close", (r) => ev.push({ e: "close", reason: r, t: t() }));
+    return { id: room.id, code: room.code, peers: room.peers };
+  };
+  window.ready = true;
+</script>

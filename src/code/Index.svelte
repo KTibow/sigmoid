@@ -14,7 +14,7 @@
   import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
   import { getApp, inject, newAppId, saveApp } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
-  import { HOST, host, join, type Room } from '/lib/mp/sigmoid.js';
+  import { HOST, host, join, type Room } from '../../mp/dist/sigmoid.js';
   import { bindRoom, installRuntime, withRuntime } from '../runtime';
   import { systemPrompt } from './prompt';
 

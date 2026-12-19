@@ -1,5 +1,5 @@
 pnpm-lock.yaml
-src/lib/mp/
+mp/
 dist/
 dist-strict/
 functions/

@@ -1,0 +1,20 @@
+{
+  "name": "sigmoid-mp",
+  "version": "0.1.0",
+  "description": "Tiny browser multiplayer: 4-digit room codes, nostr signaling, WebRTC data + media.",
+  "type": "module",
+  "module": "dist/sigmoid.js",
+  "exports": { ".": { "types": "./dist/sigmoid.d.ts", "default": "./dist/sigmoid.js" } },
+  "files": ["dist", "README.md", "llms.md"],
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs && tsc",
+    "test": "uv run --no-project -q --with 'playwright==1.55.0' python -I test/run.py",
+    "timing": "uv run --no-project -q --with 'playwright==1.55.0' python -I test/timing.py"
+  },
+  "devDependencies": {
+    "@noble/secp256k1": "^3.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

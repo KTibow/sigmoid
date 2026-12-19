@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sigmoid counter</title>
+<button id="go">Host</button> <input id="code" placeholder="code"> <button id="j">Join</button>
+<h1 id="n">0</h1> <button id="inc" disabled>+1</button> <p id="who"></p>
+<script type="module">
+  import { host, join } from "../dist/sigmoid.js";
+  let room, count = 0;
+  const show = () => { n.textContent = count; who.textContent = "Here: " + [room.name, ...room.peers.map(p => p.name)].join(", "); };
+  function start(r) {
+    room = r; inc.disabled = false; show();
+    room.on("message", (m) => { if (m.count != null) { count = m.count; show(); } if (m.inc && room.isHost) bump(); });
+    room.on("join", (p) => { show(); if (room.isHost) room.send({ count }, p.id); });
+    room.on("leave", show);
+    room.on("close", (why) => (who.textContent = "Room closed: " + why));
+  }
+  function bump() { count++; room.send({ count }); show(); }  // host owns the count
+  go.onclick = async () => { start(await host({ app: "counter-demo", name: "Host" })); go.textContent = "Code: " + room.code; };
+  j.onclick = async () => start(await join(code.value, { app: "counter-demo", name: prompt("Name?") || "Guest" }));
+  inc.onclick = () => (room.isHost ? bump() : room.send({ inc: 1 }, "host"));
+</script>

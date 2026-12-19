@@ -1,6 +1,6 @@
 // One room carries both the page's live share and the app's own multiplayer, so one code
 // does both. The page's messages are `{ page }` and the app's are `{ app }`, so they never mix.
-import type { Peer, Room, SendTarget } from '../lib/mp/sigmoid.js';
+import type { Peer, Room, SendTarget } from '../../mp/dist/sigmoid.js';
 
 type Held = { message: [unknown, string][]; track: [RTCTrackEvent, string][] };
 type Channel = { held: Held; listening: { message: number; track: number } };

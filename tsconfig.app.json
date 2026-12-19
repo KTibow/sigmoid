@@ -21,7 +21,5 @@
       "/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"],
-  // Vendored, already-built libraries (their .d.ts files are used instead)
-  "exclude": ["src/lib/mp/*.js"]
+  "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
 }

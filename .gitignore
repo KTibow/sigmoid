@@ -1,5 +1,6 @@
 node_modules
 dist
+!/mp/dist
 dist-strict
 functions
 .env

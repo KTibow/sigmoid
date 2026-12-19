@@ -5,7 +5,7 @@
 // controller needs an http(s) location (a blob:/srcdoc document can't resolve its
 // /web/ URLs), and one pulsar connection can then serve every app run.
 import { config } from './config';
-import type { Room } from '../lib/mp/sigmoid.js';
+import type { Room } from '../../mp/dist/sigmoid.js';
 import { appRoom, type AppRoom } from './room';
 
 export { bindRoom } from './room';

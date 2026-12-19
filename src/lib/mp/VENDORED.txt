@@ -1,1 +1,0 @@
-Vendored from sigmoid-mp (KTibow) dist/, commit 779f405. Replace these three files to update.
