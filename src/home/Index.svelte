@@ -10,7 +10,6 @@
   import Ingest from '/lib/Ingest.svelte';
   import Nav from '/lib/Nav.svelte';
   import ModelPicker from '/lib/ModelPicker.svelte';
-  import { cloak, cloaked } from '/lib/cloak';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
   import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
@@ -122,11 +121,7 @@
     {/if}
   </div>
 {:else}
-  <p class="hint">
-    {#if SIGMOID_STRICT && !cloaked}
-      <button onclick={cloak}>Open in about:blank</button>
-    {/if}
-  </p>
+  <p class="hint"></p>
 {/if}
 <div class="input">
   <div class="row">
@@ -187,9 +182,6 @@
     padding: 1rem;
     text-align: center;
     color: var(--m3c-on-surface-variant);
-    > button {
-      color: var(--m3c-primary);
-    }
   }
   .top-right-controls {
     display: flex;

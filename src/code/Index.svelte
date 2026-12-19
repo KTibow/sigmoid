@@ -5,11 +5,9 @@
   import iconStop from '@ktibow/iconset-material-symbols/stop-rounded';
   import iconLive from '@ktibow/iconset-material-symbols/sensors-rounded';
   import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
-  import iconHide from '@ktibow/iconset-material-symbols/tab-inactive-rounded';
   import { Icon, snackbar } from 'm3-svelte';
   import Nav from '/lib/Nav.svelte';
   import Apps from '/lib/Apps.svelte';
-  import { cloak, cloaked } from '/lib/cloak';
   import ModelPicker from '/lib/ModelPicker.svelte';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
@@ -386,11 +384,6 @@
           onkeydown={codeKey}
           {@attach (node) => node.focus()}
         />
-        {#if SIGMOID_STRICT && !cloaked}
-          <button class="icon cloak m3-layer" title="Open in about:blank" onclick={cloak}>
-            <Icon icon={iconHide} />
-          </button>
-        {/if}
       </div>
       <Apps />
     </div>
@@ -530,10 +523,6 @@
     display: flex;
     align-self: center;
     align-items: center;
-    > .cloak {
-      position: absolute;
-      left: calc(100% + 0.5rem);
-    }
   }
   .code {
     @apply --m3-headline-small;

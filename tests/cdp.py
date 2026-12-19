@@ -69,12 +69,15 @@ class Page:
         self.pending = {}
         self.console = []
         self.dialogs = []
+        self.contexts = []
+        self.context = None  # evaluate in this execution context (a frame) instead of the top page
 
     async def connect(self):
         self.ws = await websockets.connect(self.ws_url, max_size=50_000_000)
         self.reader = asyncio.create_task(self._read())
         await self.send("Runtime.enable")
         await self.send("Page.enable")
+        self.top_frame = (await self.send("Page.getFrameTree"))["frameTree"]["frame"]["id"]
         await self.send("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
 
     async def _read(self):
@@ -85,6 +88,8 @@ class Page:
             elif msg.get("method") == "Runtime.consoleAPICalled":
                 args = msg["params"]["args"]
                 self.console.append(" ".join(str(a.get("value", a.get("description", ""))) for a in args))
+            elif msg.get("method") == "Runtime.executionContextCreated":
+                self.contexts.append(msg["params"]["context"])
             elif msg.get("method") == "Runtime.exceptionThrown":
                 self.console.append("EXCEPTION " + json.dumps(msg["params"]["exceptionDetails"])[:500])
 
@@ -99,10 +104,26 @@ class Page:
         return msg["result"]
 
     async def eval(self, expr):
-        r = await self.send("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+        ctx = {"contextId": self.context} if self.context else {}
+        r = await self.send("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True, **ctx)
         if "exceptionDetails" in r:
             raise RuntimeError(f"eval {expr[:80]}: {r['exceptionDetails'].get('exception', {}).get('description')}")
         return r["result"].get("value")
+
+    async def enter_frame(self, origin, timeout=30):
+        """Evaluate from now on inside the newest frame from origin (its main world)"""
+        for _ in range(int(timeout * 10)):
+            ctx = [c for c in self.contexts if c["origin"] == origin and c.get("auxData", {}).get("isDefault") and c.get("auxData", {}).get("frameId") != self.top_frame]
+            if ctx:
+                # the frame's first context may be its initial about:blank, so wait for the real page
+                self.context = ctx[-1]["id"]
+                try:
+                    if await self.eval(f"location.href.startsWith({json.dumps(origin)}) && document.readyState == 'complete'"):
+                        return
+                except RuntimeError:
+                    pass
+            await asyncio.sleep(0.1)
+        raise TimeoutError(f"no frame from {origin}")
 
     async def goto(self, url):
         await self.send("Page.navigate", url=url)
