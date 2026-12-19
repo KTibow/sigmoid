@@ -32,7 +32,7 @@ async def main():
         await asyncio.sleep(0.5)
         await g.wait(f"{FRAME}?.title", 40)
         print("guest sees:", await g.eval(f"{FRAME}.title"), "|", await g.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
-        await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('1 watching')", 10)
+        await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('1 joined')", 10)
         print("host shows:", await h.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
         await h.shot("share-host")
         await g.shot("share-guest")
@@ -47,11 +47,21 @@ async def main():
         await asyncio.sleep(0.5)
         print("guest copy:", await g.eval("location.pathname + location.hash"))
         assert await g.eval("location.hash.length > 1")
-        await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('0 watching')", 20)
+        await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('0 joined')", 20)
         print("host after guest left:", await h.eval("document.querySelector('.bottom-bar .live').textContent.trim()"))
         await g.goto(BASE + "/code")
         await g.wait("document.querySelector('.gallery')", 10)
         print("guest gallery:", await g.eval("[...document.querySelectorAll('.gallery .title')].map(t => t.textContent)"))
+
+        # Starting your own app while a join is still connecting cancels the join
+        await g.goto(BASE + f"/code?join={code}")
+        await g.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('Joining')", 10)
+        await generate(g, "a counter")
+        await asyncio.sleep(15)
+        live = await g.eval("document.querySelector('.bottom-bar .live')?.textContent ?? null")
+        print("guest's own app after a cancelled join:", await g.eval(f"{FRAME}?.title"), "| live:", live, "| progress:", await g.eval("document.querySelector('.progress')?.innerText ?? null"))
+        assert live is None and not await g.eval("document.querySelector('.progress')")
+        await h.wait("document.querySelector('.bottom-bar .live')?.textContent.includes('0 joined')", 20)
 
         # Join again, then the host stops sharing
         await g.goto(BASE + f"/code?join={code}")

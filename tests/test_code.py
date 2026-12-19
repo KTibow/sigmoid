@@ -158,6 +158,20 @@ async def main():
         print("opened from gallery:", await p.eval("location.pathname + location.hash"), await p.eval(f"{FRAME}.title"))
         assert await p.eval("location.hash.length > 1")
 
+        # Back goes to the start screen, forward reopens the app
+        await p.eval("history.back()")
+        await p.wait("document.querySelector('.start') && location.hash == ''", 10)
+        await p.eval("history.forward()")
+        await p.wait(f"{FRAME}?.title && location.hash.length > 1", 10)
+        print("back/forward: start screen, then", await p.eval(f"{FRAME}.title"))
+
+        # The App button never drops an open app for the start screen, even with its HTML cleared
+        await p.click("document.querySelector('.bottom-bar [title=\"HTML\"]')")
+        await p.eval("(t => { t.value = ''; t.dispatchEvent(new Event('input', {bubbles: true})) })(document.querySelector('textarea.html'))")
+        await p.click("document.querySelector('.bottom-bar [title=\"App\"]')")
+        await asyncio.sleep(0.3)
+        assert not await p.eval("document.querySelector('.start')")
+
         # The Code toggle starts a new app
         await p.click("document.querySelector('nav a[title=Code]')")
         await asyncio.sleep(0.5)

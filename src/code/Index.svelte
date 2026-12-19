@@ -16,7 +16,7 @@
   import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
   import { getApp, inject, newAppId, saveApp } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
-  import { host, join, type Room } from '/lib/mp/sigmoid.js';
+  import { HOST, host, join, type Room } from '/lib/mp/sigmoid.js';
   import { bindRoom, installRuntime, withRuntime } from '../runtime';
   import { systemPrompt } from './prompt';
 
@@ -29,13 +29,23 @@
   let thoughts = $state('');
   let written = $state(0);
 
+  /** Back to the start screen, with nothing open */
+  const reset = () => {
+    aborter?.abort();
+    leave();
+    id = undefined;
+    html = '';
+    prompts = [];
+    tab = 'placeholder';
+  };
   const open = (appId: string) => {
     const app = getApp(appId);
     if (!app) {
       snackbar('App not found');
-      history.replaceState(null, '', '/code');
+      history.replaceState(null, '', id ? `/code#${id}` : '/code');
       return;
     }
+    flush();
     aborter?.abort();
     leave();
     id = appId;
@@ -45,44 +55,82 @@
   };
   const fromHash = () => {
     const hash = location.hash.slice(1);
-    if (hash && hash != id) open(hash);
+    if (hash) {
+      if (hash != id) open(hash);
+    } else if (!viewing) {
+      flush();
+      reset();
+    }
   };
 
   // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it
   // changes). The app's own multiplayer runs in the same room, so one code does both.
   const SHARE = 'sigmoid-share';
   let room: Room | undefined = $state.raw();
-  let starting: Promise<Room> | undefined = $state.raw();
+  /** The share being started, if any */
+  let starting: object | undefined = $state.raw();
   let viewers = $state(0);
   /** The code of someone else's app being viewed */
   let viewing: string | undefined = $state();
   let joining = $state(false);
 
+  // Each share or join belongs to what was open when it started: leave() (or another app,
+  // or a timeout) moves `link` on, and a room arriving after that is closed, not shown.
+  let link = 0;
   const leave = () => {
+    link++;
     room?.close();
     room = undefined;
     viewing = undefined;
+    joining = false;
+    starting = undefined;
   };
-  const share = () =>
-    (starting ??= (async () => {
-      try {
-        const r = await host({ app: SHARE });
-        bindRoom(r, () => {});
-        r.on('join', (peer) => {
-          viewers = r.peers.length;
-          r.send({ page: { html, prompts: $state.snapshot(prompts) } }, peer.id);
-        });
-        r.on('leave', () => (viewers = r.peers.length));
-        r.on('close', () => {
-          if (room == r) room = undefined;
-          viewers = 0;
-        });
-        return (room = r);
-      } finally {
-        starting = undefined;
-      }
-    })());
-  const shareLive = () => share().catch((e) => snackbar(`Couldn't share: ${errorMessage(e)}`));
+  const connect = (pending: Promise<Room>, ms = 30000) => {
+    const mine = link;
+    return new Promise<Room | undefined>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (mine != link) return resolve(undefined);
+        link++;
+        reject(new Error("Couldn't connect"));
+      }, ms);
+      pending.then(
+        (r) => {
+          clearTimeout(timer);
+          if (mine == link) return resolve(r);
+          r.close();
+          resolve(undefined);
+        },
+        (e) => {
+          clearTimeout(timer);
+          if (mine == link) reject(e);
+          else resolve(undefined);
+        },
+      );
+    });
+  };
+  const share = async () => {
+    if (starting || room) return;
+    const me = (starting = {});
+    try {
+      const r = await connect(host({ app: SHARE }));
+      if (!r) return;
+      bindRoom(r, () => {});
+      r.on('join', (peer) => {
+        viewers = r.peers.length;
+        r.send({ page: { html, prompts: $state.snapshot(prompts) } }, peer.id);
+      });
+      r.on('leave', () => (viewers = r.peers.length));
+      r.on('close', () => {
+        if (room == r) room = undefined;
+        viewers = 0;
+      });
+      room = r;
+    } catch (e) {
+      snackbar(`Couldn't share: ${errorMessage(e)}`);
+    } finally {
+      if (starting == me) starting = undefined;
+    }
+  };
   $effect(() => {
     if (!room?.isHost) return;
     const r = room;
@@ -101,13 +149,16 @@
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const view = async (code: string) => {
+    flush();
+    reset();
     viewing = code;
     joining = true;
     tab = 'output';
     try {
-      const r = (room = await join(code, { app: SHARE }));
-      bindRoom(r, (m: any) => {
-        if (viewing && !aborter && typeof m?.html == 'string') {
+      const r = await connect(join(code, { app: SHARE }));
+      if (!r) return;
+      bindRoom(r, (m: any, from) => {
+        if (from == HOST && viewing && typeof m?.html == 'string') {
           html = m.html;
           prompts = Array.isArray(m.prompts) ? m.prompts : [];
           joining = false;
@@ -116,12 +167,12 @@
       r.on('close', () => {
         if (room != r) return;
         room = undefined;
+        joining = false;
       });
+      room = r;
     } catch (e) {
       snackbar(capitalize(errorMessage(e)));
-      viewing = undefined;
-      joining = false;
-      tab = 'placeholder';
+      reset();
       history.replaceState(null, '', '/code');
     }
   };
@@ -130,6 +181,10 @@
     if (!viewing) return;
     leave();
     save();
+  };
+  const stopViewing = () => {
+    reset();
+    history.replaceState(null, '', '/code');
   };
 
   // The code box joins as soon as it has 4 digits; anything else typed there is a prompt
@@ -149,10 +204,6 @@
     promptInput?.focus();
   };
 
-  const joinCode = new URLSearchParams(location.search).get('join');
-  if (joinCode && /^\d{4}$/.test(joinCode)) view(joinCode);
-  else fromHash();
-
   const save = () => {
     if (!html.trim()) return;
     if (!id) {
@@ -164,8 +215,25 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   const saveSoon = () => {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, 500);
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      save();
+    }, 500);
   };
+  /** Save an edit that's still waiting, before something else is opened */
+  const flush = () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    save();
+  };
+
+  const joinCode = new URLSearchParams(location.search).get('join');
+  if (joinCode && /^\d{4}$/.test(joinCode)) view(joinCode);
+  else {
+    if (joinCode != null) history.replaceState(null, '', '/code' + location.hash);
+    fromHash();
+  }
 
   /** Pull the HTML out of a reply, whether or not it's fenced */
   const clean = (text: string) => {
@@ -236,7 +304,7 @@
       aborter = undefined;
       thoughts = '';
       // Opening another app stops this one; leave the new one alone
-      if (id == appId) {
+      if (id == appId && !viewing) {
         // An unfinished generation goes back to the last good version, if there was one
         if (!finished && before) html = before;
         if (html) save();
@@ -374,18 +442,23 @@
     }}></textarea>
   <div class="controls">
     {#if viewing}
-      <span class="live">{room ? `Viewing ${viewing}` : 'Sharing ended'}</span>
+      <span class="live">
+        {joining ? `Joining ${viewing}` : room ? `Viewing ${viewing}` : 'Sharing ended'}
+      </span>
       <button class="pill m3-layer" disabled={!html} onclick={own}>Save</button>
+      <button class="icon m3-layer" title="Close" onclick={stopViewing}>
+        <Icon icon={iconClose} />
+      </button>
     {:else if room}
       <span class="live" title="Others can load this with the code">
         <Icon icon={iconLive} />
-        <b>{room.code}</b> · {viewers} watching
+        <b>{room.code}</b> · {viewers} joined
       </span>
       <button class="icon m3-layer" title="Stop sharing" onclick={leave}>
         <Icon icon={iconClose} />
       </button>
     {:else if html && tab != 'placeholder'}
-      <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={shareLive}>
+      <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={share}>
         <Icon icon={iconLive} />
         {starting ? 'Starting' : 'Share'}
       </button>
@@ -395,7 +468,7 @@
         class="m3-layer"
         title="App"
         disabled={tab != 'input'}
-        onclick={() => (tab = html || viewing ? 'output' : 'placeholder')}
+        onclick={() => (tab = html || viewing || id || aborter ? 'output' : 'placeholder')}
       >
         <Icon icon={iconDashboard} />
       </button>
