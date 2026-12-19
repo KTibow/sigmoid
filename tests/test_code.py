@@ -50,7 +50,7 @@ async def main():
     async with Browser() as b:
         p = await b.page()
         await p.goto(BASE + "/code")
-        await p.wait("document.querySelector('.placeholder')")
+        await p.wait("document.querySelector('.start')")
         await p.shot("code-empty-light")
 
         stages = await generate(p, PROMPT, shot="code-progress")
@@ -161,7 +161,7 @@ async def main():
         # The Code toggle starts a new app
         await p.click("document.querySelector('nav a[title=Code]')")
         await asyncio.sleep(0.5)
-        await p.wait("document.querySelector('.placeholder')")
+        await p.wait("document.querySelector('.start')")
         print("new app:", await p.eval("location.pathname + location.hash"))
         assert await p.eval("location.hash") == ""
         print("console:", [c for c in p.console if "monoidentity" not in c and "vite" not in c][:5])

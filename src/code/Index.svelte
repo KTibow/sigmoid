@@ -327,9 +327,6 @@
         {/if}
       </div>
       <Apps />
-      <p class="placeholder">
-        Describe an app, or <button onclick={() => (tab = 'input')}>write HTML</button>
-      </p>
     </div>
   {:else if tab == 'output'}
     {#if html}
@@ -394,26 +391,19 @@
       {starting ? 'Starting' : 'Share'}
     </button>
   {/if}
-  {#if tab != 'placeholder'}
-    <div class="segments">
-      <button
-        class="m3-layer"
-        title="App"
-        disabled={tab == 'output'}
-        onclick={() => (tab = 'output')}
-      >
-        <Icon icon={iconDashboard} />
-      </button>
-      <button
-        class="m3-layer"
-        title="HTML"
-        disabled={tab == 'input'}
-        onclick={() => (tab = 'input')}
-      >
-        <Icon icon={iconCode} />
-      </button>
-    </div>
-  {/if}
+  <div class="segments">
+    <button
+      class="m3-layer"
+      title="App"
+      disabled={tab != 'input'}
+      onclick={() => (tab = html || viewing ? 'output' : 'placeholder')}
+    >
+      <Icon icon={iconDashboard} />
+    </button>
+    <button class="m3-layer" title="HTML" disabled={tab == 'input'} onclick={() => (tab = 'input')}>
+      <Icon icon={iconCode} />
+    </button>
+  </div>
   <ModelPicker inline />
   {#if aborter}
     <button class="send m3-layer" title="Stop" onclick={() => aborter?.abort()}>
@@ -476,13 +466,6 @@
     }
     &:focus {
       outline: solid 2px var(--m3c-primary);
-    }
-  }
-  .placeholder {
-    text-align: center;
-    color: var(--m3c-on-surface-variant);
-    > button {
-      color: var(--m3c-primary);
     }
   }
   iframe {

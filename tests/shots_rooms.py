@@ -41,8 +41,8 @@ async def main():
         # Save a few apps through the HTML editor
         for app in APPS:
             await p.goto(BASE + "/code")
-            await p.wait("document.querySelector('.placeholder button')")
-            await p.click("document.querySelector('.placeholder button')")
+            await p.wait("document.querySelector('.segments button[title=HTML]')")
+            await p.click("document.querySelector('.segments button[title=HTML]')")
             await p.wait("document.querySelector('textarea.html')")
             await p.eval(f"(t => {{ t.value = {json.dumps(app_html(*app))}; t.dispatchEvent(new Event('input', {{bubbles: true}})) }})(document.querySelector('textarea.html'))")
             await p.wait("location.hash.length > 1", 5)
