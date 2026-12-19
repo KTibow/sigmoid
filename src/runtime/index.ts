@@ -5,7 +5,10 @@
 // controller needs an http(s) location (a blob:/srcdoc document can't resolve its
 // /web/ URLs), and one pulsar connection can then serve every app run.
 import { config } from './config';
-import { host, join, type Options, type Room } from '../lib/mp/sigmoid.js';
+import type { Room } from '../lib/mp/sigmoid.js';
+import { appRoom, type AppRoom } from './room';
+
+export { bindRoom } from './room';
 
 export type SigmoidWebFrame = {
   iframe: HTMLIFrameElement;
@@ -16,41 +19,37 @@ export type SigmoidWebFrame = {
 export type Sigmoid = {
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   web(url: string, element?: Element): Promise<SigmoidWebFrame>;
-  room: {
-    host(opts?: Options): Promise<Room>;
-    join(code: string, opts?: Options): Promise<Room>;
-  };
+  /** The page's room (the one its share code opens), started if needed */
+  room(): Promise<AppRoom>;
 };
 
-/** Default namespace for apps' room codes (apps can pass their own `app`). */
-const ROOM_APP = 'sigmoid-app';
+/** Gives apps the page's room; without one, apps can't be multiplayer */
+let getRoom: (() => Promise<Room>) | undefined;
 
 const KEY = '__sigmoidRuntime';
 
 const attach = (win: Window & typeof globalThis): Sigmoid => {
-  // Rooms live in the host window, so close them when the app's document goes away
-  // (it's replaced on every edit and while generating).
-  const rooms = new Set<Room>();
-  win.addEventListener('pagehide', () => rooms.forEach((r) => r.close('app closed')));
-  const track = async (p: Promise<Room>) => {
-    const room = await p;
-    rooms.add(room);
-    room.on('close', () => rooms.delete(room));
-    return room;
-  };
+  // The room belongs to the page and outlives the app's document (it's replaced on every
+  // edit and while generating), so only the app's handlers go away with it.
+  const subs = new Set<() => void>();
+  win.addEventListener('pagehide', () => subs.forEach((off) => off()));
   return Object.freeze({
     fetch: (input, init) => import('./fetch').then((m) => m.tunnelFetch(win, input, init)),
     web: (url, element) => import('./web').then((m) => m.openWeb(win, url, element)),
-    room: Object.freeze({
-      host: (opts?: Options) => track(host({ app: ROOM_APP, ...opts })),
-      join: (code: string, opts?: Options) => track(join(code, { app: ROOM_APP, ...opts })),
-    }),
+    room: async () => {
+      if (!getRoom) throw new Error("Multiplayer isn't available here");
+      return appRoom(await getRoom(), subs);
+    },
   });
 };
 
 /** Call once in the host page. */
-export const installRuntime = (options: Partial<typeof config> = {}) => {
+export const installRuntime = ({
+  room,
+  ...options
+}: Partial<typeof config> & { room?: () => Promise<Room> } = {}) => {
   Object.assign(config, options);
+  getRoom = room;
   (window as any)[KEY] = { attach };
 };
 

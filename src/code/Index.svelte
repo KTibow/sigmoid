@@ -14,11 +14,8 @@
   import { getApp, inject, newAppId, saveApp, userdata } from '/lib/apps';
   import { isHotkey } from '/lib/focus';
   import { host, join, type Room } from '/lib/mp/sigmoid.js';
-  import { installRuntime, withRuntime } from '../runtime';
+  import { bindRoom, installRuntime, withRuntime } from '../runtime';
   import { systemPrompt } from './prompt';
-
-  // The `sigmoid` global apps get (fetch, web, room)
-  installRuntime(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {});
 
   let id: string | undefined = $state();
   let html = $state('');
@@ -48,10 +45,11 @@
     if (hash && hash != id) open(hash);
   };
 
-  // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it changes)
+  // Live sharing: the owner hosts a room and sends the app to whoever joins (and again when it
+  // changes). The app's own multiplayer runs in the same room, so one code does both.
   const SHARE = 'sigmoid-share';
   let room: Room | undefined = $state.raw();
-  let starting = $state(false);
+  let starting: Promise<Room> | undefined = $state.raw();
   let viewers = $state(0);
   /** The code of someone else's app being viewed */
   let viewing: string | undefined = $state();
@@ -62,31 +60,41 @@
     room = undefined;
     viewing = undefined;
   };
-  const shareLive = async () => {
-    starting = true;
-    try {
-      const r = (room = await host({ app: SHARE }));
-      r.on('join', (peer) => {
-        viewers = r.peers.length;
-        r.send({ type: 'app', html, prompts: $state.snapshot(prompts) }, peer.id);
-      });
-      r.on('leave', () => (viewers = r.peers.length));
-      r.on('close', () => {
-        if (room == r) room = undefined;
-        viewers = 0;
-      });
-    } catch (e) {
-      snackbar(`Couldn't share: ${errorMessage(e)}`);
-    } finally {
-      starting = false;
-    }
-  };
+  const share = () =>
+    (starting ??= (async () => {
+      try {
+        const r = await host({ app: SHARE });
+        bindRoom(r, () => {});
+        r.on('join', (peer) => {
+          viewers = r.peers.length;
+          r.send({ page: { html, prompts: $state.snapshot(prompts) } }, peer.id);
+        });
+        r.on('leave', () => (viewers = r.peers.length));
+        r.on('close', () => {
+          if (room == r) room = undefined;
+          viewers = 0;
+        });
+        return (room = r);
+      } finally {
+        starting = undefined;
+      }
+    })());
+  const shareLive = () => share().catch((e) => snackbar(`Couldn't share: ${errorMessage(e)}`));
   $effect(() => {
     if (!room?.isHost) return;
     const r = room;
-    const message = { type: 'app', html, prompts: $state.snapshot(prompts) };
+    const message = { page: { html, prompts: $state.snapshot(prompts) } };
     const timer = setTimeout(() => r.peers.length && r.send(message), 300);
     return () => clearTimeout(timer);
+  });
+  // An app asking for its room gets this one, which starts sharing if needed
+  installRuntime({
+    ...(SIGMOID_PULSAR ? { pulsar: SIGMOID_PULSAR } : {}),
+    room: async () => {
+      if (room) return room;
+      if (viewing) throw new Error('Sharing ended');
+      return share();
+    },
   });
 
   const errorMessage = (e: unknown) =>
@@ -99,8 +107,8 @@
     tab = 'output';
     try {
       const r = (room = await join(code, { app: SHARE }));
-      r.on('message', (m) => {
-        if (viewing && !aborter && m?.type == 'app' && typeof m.html == 'string') {
+      bindRoom(r, (m: any) => {
+        if (viewing && !aborter && typeof m?.html == 'string') {
           html = m.html;
           prompts = Array.isArray(m.prompts) ? m.prompts : [];
           joining = false;
@@ -341,7 +349,7 @@
       <Icon icon={iconClose} />
     </button>
   {:else if html && tab != 'placeholder'}
-    <button class="pill m3-layer" disabled={starting || Boolean(aborter)} onclick={shareLive}>
+    <button class="pill m3-layer" disabled={Boolean(starting || aborter)} onclick={shareLive}>
       <Icon icon={iconLive} />
       {starting ? 'Starting' : 'Share'}
     </button>

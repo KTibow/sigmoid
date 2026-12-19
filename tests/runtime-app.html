@@ -6,7 +6,7 @@
   <body>
     <p id="f">fetch: waiting</p>
     <div id="web" style="height: 260px; border: 1px solid #888"></div>
-    <button id="host">Host</button> <input id="code" /> <button id="join">Join</button>
+    <button id="room-btn">Play together</button>
     <p id="room">room: none</p>
     <ul id="log"></ul>
     <script>
@@ -26,18 +26,24 @@
         .catch((e) => ($('f').textContent = 'fetch error: ' + e.message));
       sigmoid.web('https://example.com/', $('web')).catch((e) => log('web error: ' + e.message));
       let room;
-      $('host').onclick = async () => {
-        room = await sigmoid.room.host({ name: 'H' });
-        $('room').textContent = 'room: hosting ' + room.code;
-        room.on('join', (p) => log('joined: ' + p.name));
-        room.on('message', (d, from) => (log(`got ${d} from ${from}`), room.send('echo ' + d)));
-      };
-      $('join').onclick = async () => {
+      $('room-btn').onclick = async () => {
         try {
-          room = await sigmoid.room.join($('code').value, { name: 'G' });
-          $('room').textContent = 'room: joined as ' + room.id;
-          room.on('message', (d, from) => log(`got ${d} from ${from}`));
-          room.send('hello');
+          room = await sigmoid.room();
+          $('room').textContent = `room: ${room.code} as ${room.id}`;
+          room.on('join', (p) => {
+            log('joined: ' + p.id);
+            room.send('welcome', p.id);
+            // Media too (a canvas stands in for a screen or camera)
+            const stream = document.createElement('canvas').captureStream();
+            stream.getTracks().forEach((t) => room.connection(p.id).addTrack(t, stream));
+          });
+          room.on('track', (e) => log('track: ' + e.track.kind));
+          room.on('message', (d, from) => {
+            log(`got ${d} from ${from}`);
+            if (room.isHost && !d.startsWith('echo')) room.send('echo ' + d, from);
+          });
+          room.on('close', (r) => log('closed: ' + r));
+          if (!room.isHost) room.send('hello');
         } catch (e) {
           $('room').textContent = 'room error: ' + e.message;
         }
