@@ -9,13 +9,11 @@
   let {
     bottomRight = false,
     modelsDisplayed,
-    needsVision = false,
     choosingSince = $bindable(),
     selectModel,
   }: {
     bottomRight?: boolean;
     modelsDisplayed: Array<{ model: Model; pareto: boolean }>;
-    needsVision?: boolean;
     choosingSince: number | undefined;
     selectModel: (id: string) => void;
   } = $props();
@@ -110,9 +108,6 @@
             <span style:opacity="0.5">{model.vendor}</span>
           {/if}
         </span>
-        {#if needsVision && !model.vision}
-          <span class="badge">No images</span>
-        {/if}
       </button>
     {/if}
   {/each}
@@ -190,17 +185,6 @@
     &.non-pareto {
       opacity: 0.5;
       min-height: 2rem;
-    }
-
-    .badge {
-      display: flex;
-      height: 1.5rem;
-      padding-inline: 0.25rem;
-      align-items: center;
-      margin-left: auto;
-      flex-shrink: 0;
-      @apply --m3-label-small;
-      opacity: 0.7;
     }
   }
 </style>

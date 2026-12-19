@@ -1,19 +1,31 @@
 <script lang="ts">
   // Ported from cosine's ModelPicker, with sigmoid's catalog (Hack Club + mypriors scores) as the data
-  import { catalog, loadModels, prefs, allowed, rank, currentModel } from './ai/models.svelte';
+  import {
+    catalog,
+    loadModels,
+    prefs,
+    allowed,
+    rank,
+    currentModel,
+    type Needs,
+  } from './ai/models.svelte';
   import type { Model } from './ai/catalog';
   import ModelPickerMenu from './ModelPickerMenu.svelte';
 
-  let { needsVision = false, inline = false }: { needsVision?: boolean; inline?: boolean } =
-    $props();
+  let {
+    minContext = 0,
+    useImageInput = false,
+    inline = false,
+  }: Needs & { inline?: boolean } = $props();
 
   loadModels();
 
   let choosingSince: number | undefined = $state();
 
-  let model = $derived(catalog.list && currentModel());
+  let needs = $derived({ minContext, useImageInput });
+  let model = $derived(catalog.list && currentModel(needs));
   let modelsDisplayed = $derived(
-    rank(catalog.list ? allowed(catalog.list.models, prefs.expensive) : ([] as Model[])),
+    rank(catalog.list ? allowed(catalog.list.models, prefs.expensive, needs) : ([] as Model[])),
   );
 
   const label = (m?: Model) =>
@@ -45,7 +57,6 @@
   <ModelPickerMenu
     bottomRight
     {modelsDisplayed}
-    {needsVision}
     selectModel={(id) => (prefs.model = id)}
     bind:choosingSince
   />

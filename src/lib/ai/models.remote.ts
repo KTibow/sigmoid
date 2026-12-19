@@ -11,6 +11,7 @@ type Info = {
   output?: string[];
   reference_price?: Price;
 };
+type HackClubModels = { data: { id: string; context_length?: number }[] };
 type Speeds = {
   models: Record<string, { tps: number; latency_ms?: number; input: number; output: number }[]>;
 };
@@ -23,6 +24,7 @@ const ANTHROPIC_ONLY: Model[] = [
     vendor: 'Anthropic',
     native: 'claude-sonnet-5-5',
     price: { input: 2, output: 10 },
+    context: 1_000_000,
     vision: true,
   },
   {
@@ -31,6 +33,7 @@ const ANTHROPIC_ONLY: Model[] = [
     vendor: 'Anthropic',
     native: 'claude-opus-5-5',
     price: { input: 4, output: 20 },
+    context: 1_000_000,
     vision: true,
   },
   {
@@ -39,6 +42,7 @@ const ANTHROPIC_ONLY: Model[] = [
     vendor: 'Anthropic',
     native: 'claude-haiku-5-5',
     price: { input: 1, output: 5 },
+    context: 1_000_000,
     vision: true,
   },
 ];
@@ -61,13 +65,15 @@ const isUp = async () => {
 };
 
 const build = async (): Promise<ModelList> => {
-  const [hackclub, hosts, infos, speeds, priors] = await Promise.all([
+  const [hackclub, hosts, infos, speeds, priors, listed] = await Promise.all([
     isUp(),
     getJSON<Record<string, Host>>(`${PM}/model-hosts.json`),
     getJSON<Record<string, Info>>(`${PM}/models.json`),
     getJSON<Speeds>(`${PM}/speeds.json`),
     getPriors(),
+    getJSON<HackClubModels>('https://ai.hackclub.com/proxy/v1/models'),
   ]);
+  const contexts = new Map(listed?.data.map((m) => [m.id, m.context_length]));
   const rows = hosts?.['ai.hackclub.com'];
   if (!hackclub || !rows || !infos) return { hackclub: false, models: ANTHROPIC_ONLY };
 
@@ -83,6 +89,7 @@ const build = async (): Promise<ModelList> => {
       id,
       name: rest.length ? rest.join(': ') : info.name,
       vendor: rest.length ? vendor : '',
+      context: contexts.get(id) || undefined,
       vision: info.input?.includes('image') ?? false,
     };
     if (row.free) {

@@ -2,7 +2,7 @@
   import { snackbar, Icon, easeEmphasized } from 'm3-svelte';
   import iconCheck from '@ktibow/iconset-material-symbols/check-rounded';
   import { slide } from 'svelte/transition';
-  import Input from '/lib/chat/Input.svelte';
+  import Input, { omniContent } from '/lib/chat/Input.svelte';
   import M from '/lib/chat/M.svelte';
   import History from '/lib/chat/History.svelte';
   import Images from '/lib/chat/Images.svelte';
@@ -20,6 +20,18 @@
   let search = $state(false);
   let selectedPrompt = $state('None');
   let aborter: AbortController | undefined = $state();
+
+  // Rough tokens: characters / 4, plus 10%, as cosine estimated
+  let minContext = $derived(
+    ((messages.reduce(
+      (n, m) => n + (m.role == 'assistant' ? m.text.length : (m.content?.length ?? 0)),
+      0,
+    ) +
+      $omniContent.length) /
+      4) *
+      1.1,
+  );
+  let useImageInput = $derived(messages.some((m) => 'image' in m));
 
   const addMessage = (m: Message) => {
     messages.push(m);
@@ -44,7 +56,7 @@
     let reply: AssistantMessage | undefined;
     try {
       await loadModels();
-      const model = currentModel();
+      const model = currentModel({ minContext, useImageInput });
       if (!catalog.list || !model) throw new Error(catalog.error || 'No models');
       reply = addMessage({
         role: 'assistant',
@@ -96,7 +108,7 @@
     {/if}
   </button>
 </div>
-<ModelPicker needsVision={messages.some((m) => 'image' in m)} />
+<ModelPicker {minContext} {useImageInput} />
 <Images {addMessage} />
 <Ingest {addMessage} removeMessage={(m) => (messages = messages.filter((x) => x != m))} />
 

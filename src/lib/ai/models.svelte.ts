@@ -42,9 +42,23 @@ export const prefs = {
 
 const defaultModel = () => (SIGMOID_STRICT ? STRICT_DEFAULT_MODEL : DEFAULT_MODEL);
 
-/** Every model this site may use, given the Expensive toggle. */
-export const allowed = (models: Model[], expensive: boolean) => {
-  const ok = models.filter((m) => (SIGMOID_STRICT ? isGLM(m.id) : expensive || !isExpensive(m)));
+/** What the conversation needs from a model, as cosine's picker filtered on */
+export type Needs = { minContext?: number; useImageInput?: boolean };
+
+/** Every model this site may use, given the Expensive toggle and what the conversation needs. */
+export const allowed = (
+  models: Model[],
+  expensive: boolean,
+  { minContext = 0, useImageInput = false }: Needs = {},
+) => {
+  // Round up to the next 1k, as cosine did
+  const min = Math.ceil(minContext / 1024) * 1024;
+  const ok = models.filter(
+    (m) =>
+      (SIGMOID_STRICT ? isGLM(m.id) : expensive || !isExpensive(m)) &&
+      (m.context ?? Infinity) >= min &&
+      (!useImageInput || m.vision),
+  );
   // A free copy is only worth listing when the paid one isn't
   const ids = new Set(ok.map((m) => m.id));
   return ok.filter((m) => !m.free || !ids.has(m.id.replace(/:free$/, '')));
@@ -70,15 +84,15 @@ export const rank = (models: Model[]) => {
   return sorted.map((model) => ({ model, pareto: pareto.has(model) }));
 };
 
-/** The model to use: the saved choice if it's still offered, else the default, else anything. */
-export const currentModel = (): Model | undefined => {
+/** The model to use: the saved choice if it's still offered, else the default, else the best. */
+export const currentModel = (needs?: Needs): Model | undefined => {
   const models = catalog.list?.models;
   if (!models) return undefined;
-  const ok = allowed(models, prefs.expensive);
+  const ok = allowed(models, prefs.expensive, needs);
   return (
     ok.find((m) => m.id == prefs.model) ||
     ok.find((m) => m.id == defaultModel()) ||
     ok.find((m) => m.native) ||
-    ok[0]
+    rank(ok)[0]?.model
   );
 };

@@ -12,6 +12,8 @@ export type Model = {
   score?: number;
   /** seconds for a typical reply: time to first token + tokens / tokens per second */
   speed?: number;
+  /** context window, in tokens */
+  context?: number;
   vision: boolean;
 };
 export type ModelList = { hackclub: boolean; models: Model[] };
