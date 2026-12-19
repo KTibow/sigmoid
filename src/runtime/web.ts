@@ -7,7 +7,7 @@ import injectUrl from '@mercuryworkshop/scramjet-controller/dist/controller.inje
 import { getSession, libcurl } from './tunnel';
 
 export const SCOPE = '/web/';
-const SW_URL = '/web/sw.js';
+const SW_URL = '/web/worker.js';
 
 type RawHeaders = [string, string][];
 

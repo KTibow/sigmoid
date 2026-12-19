@@ -38,7 +38,7 @@ async def main():
             await p.wait("document.querySelector('.gate button')")
             shown = await p.eval("document.body.innerText.trim()")
             print(f"strict {path} before about:blank:", repr(shown))
-            assert shown == "Open in about:blank"
+            assert shown == "Continue"
             assert not await p.eval("!!document.querySelector('textarea, input.code, .picker')")
         await p.shot("strict-gate")
         await p.mouse_click("document.querySelector('.gate button')")

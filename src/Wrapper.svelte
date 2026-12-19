@@ -9,9 +9,9 @@
 <!-- First, so pages can show a snackbar while they set up -->
 <Snackbar />
 {#if SIGMOID_STRICT && !cloaked}
-  <!-- Strict: nothing runs until it's inside an about:blank tab -->
+  <!-- Strict: nothing runs until it's in the detached tab -->
   <div class="gate">
-    <Button onclick={cloak}>Open in about:blank</Button>
+    <Button onclick={cloak}>Continue</Button>
   </div>
 {:else}
   <Page />

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-// Service worker for sigmoid.web, registered by the host at /web/sw.js with scope /web/.
+// Service worker for sigmoid.web, registered by the host at /web/worker.js with scope /web/.
 // It forwards /web/<controller>/<frame>/... requests to the scramjet controller in the host
 // window (via a MessagePort that controller sends on init).
 // @ts-expect-error untyped
@@ -25,7 +25,7 @@ const revive = (e: FetchEvent) =>
 
 self.addEventListener('fetch', (e) => {
   const path = new URL(e.request.url).pathname;
-  if (!path.startsWith(SCOPE) || path == SCOPE + 'sw.js') return;
+  if (!path.startsWith(SCOPE) || path == SCOPE + 'worker.js') return;
   e.respondWith(
     (async () => {
       if (!shouldRoute(e)) await revive(e);

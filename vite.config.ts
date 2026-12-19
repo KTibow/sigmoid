@@ -6,6 +6,7 @@ import { functionsMixins } from 'vite-plugin-functions-mixins';
 
 import { build as rolldownBuild } from 'rolldown';
 import { globSync } from 'fs';
+import { obfuscateProxyMarks } from './scripts/proxy-marks';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -15,9 +16,9 @@ const strict = process.env.SIGMOID_VARIANT == 'strict';
 
 // The /web/ service worker for sigmoid.web (scramjet routing). It must be a fixed, unhashed URL
 // at the origin, so it is bundled separately: served from memory in dev, written to
-// <outDir>/web/sw.js on build.
+// <outDir>/web/worker.js on build.
 const SW_ENTRY = resolve(import.meta.dirname, 'src/runtime/web-sw.ts');
-const SW_PATH = '/web/sw.js';
+const SW_PATH = '/web/worker.js';
 const bundleSw = async (minify: boolean) => {
   const out = await rolldownBuild({
     input: SW_ENTRY,
@@ -43,7 +44,9 @@ const webServiceWorker = (): Plugin => {
     },
     async closeBundle() {
       await mkdir(resolve(outDir, 'web'), { recursive: true });
-      await writeFile(resolve(outDir, 'web/sw.js'), await bundleSw(true));
+      await writeFile(resolve(outDir, 'web/worker.js'), await bundleSw(true));
+      const result = await obfuscateProxyMarks(outDir);
+      console.log(`[sigmoid] obfuscated proxy marks in ${result.files} output files`);
     },
   };
 };
