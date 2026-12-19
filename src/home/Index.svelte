@@ -10,6 +10,7 @@
   import Ingest from '/lib/Ingest.svelte';
   import Nav from '/lib/Nav.svelte';
   import ModelPicker from '/lib/ModelPicker.svelte';
+  import { cloak, cloaked } from '/lib/cloak';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
   import { catalog, currentModel, loadModels } from '/lib/ai/models.svelte';
@@ -45,7 +46,12 @@
       await loadModels();
       const model = currentModel();
       if (!catalog.list || !model) throw new Error(catalog.error || 'No models are available');
-      reply = addMessage({ role: 'assistant', text: '', reasoning: '', pending: true }) as AssistantMessage;
+      reply = addMessage({
+        role: 'assistant',
+        text: '',
+        reasoning: '',
+        pending: true,
+      }) as AssistantMessage;
       const system = allPrompts[selectedPrompt] || undefined;
       for await (const chunk of generate({
         model,
@@ -71,7 +77,10 @@
   };
 
   let waiting = $derived(
-    aborter && !messages.some((m, i) => i == messages.length - 1 && m.role == 'assistant' && (m.text || m.reasoning)),
+    aborter &&
+      !messages.some(
+        (m, i) => i == messages.length - 1 && m.role == 'assistant' && (m.text || m.reasoning),
+      ),
   );
 </script>
 
@@ -105,7 +114,12 @@
     {/if}
   </div>
 {:else}
-  <p class="hint">The bottom-left menu has been updated: your apps live there now.</p>
+  <p class="hint">
+    The bottom-left menu has been updated: your apps live there now.
+    {#if SIGMOID_STRICT && !cloaked}
+      <br /><button onclick={cloak}>Reopen in an about:blank tab</button>
+    {/if}
+  </p>
 {/if}
 <div class="input">
   <Input abort={aborter ? () => aborter?.abort() : undefined} {submit} />
@@ -150,6 +164,10 @@
     padding: 1rem;
     text-align: center;
     color: var(--m3c-on-surface-variant);
+    > button {
+      margin-top: 0.5rem;
+      color: var(--m3c-primary);
+    }
   }
   .top-right-controls {
     display: flex;

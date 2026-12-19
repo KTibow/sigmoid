@@ -132,6 +132,12 @@ class Page:
         """selector_js: JS expression yielding an element"""
         await self.eval(f"({selector_js}).click()")
 
+    async def mouse_click(self, selector_js):
+        """A real (trusted) click in the middle of the element"""
+        x, y = await self.eval(f"(() => {{ const r = ({selector_js}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }})()")
+        for t in ("mousePressed", "mouseReleased"):
+            await self.send("Input.dispatchMouseEvent", type=t, x=x, y=y, button="left", clickCount=1)
+
     async def shot(self, name):
         os.makedirs(SHOTS, exist_ok=True)
         r = await self.send("Page.captureScreenshot", format="png")

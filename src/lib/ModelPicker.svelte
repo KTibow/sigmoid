@@ -30,7 +30,15 @@
     open = false;
   };
   const label = (m?: Model) =>
-    m ? m.name : catalog.error ? 'Models unavailable' : catalog.list ? 'No models' : 'Loading';
+    m
+      ? m.name
+      : catalog.error
+        ? 'Models unavailable'
+        : catalog.list
+          ? catalog.list.hackclub
+            ? 'No models'
+            : 'Hack Club is down'
+          : 'Loading';
 </script>
 
 <svelte:window
@@ -50,7 +58,9 @@
             </span>
             <span class="meta">
               {#if needsVision && !m.vision}<span title="Can't see images">no images</span>{/if}
-              {#if m.speed}<span title="Typical output speed">{Math.round(m.speed)} tok/s</span>{/if}
+              {#if m.speed}<span title="Typical output speed">
+                  {Math.round(m.speed)} tok/s
+                </span>{/if}
               {#if priceTier(m)}<span class="tier" title="Price">{priceTier(m)}</span>{/if}
             </span>
           </button>
@@ -82,8 +92,12 @@
       {#if showInfo}
         <div class="info">
           <p>
-            Free access via Hack Club. When Hack Club is down, Claude models fall back to Anthropic.
-            {#if !SIGMOID_STRICT}"Expensive" shows models over ${EXPENSIVE} per 1M output tokens.{/if}
+            {#if SIGMOID_STRICT}
+              Free access via Hack Club. This site only offers the low-cost GLM models.
+            {:else}
+              Free access via Hack Club. When Hack Club is down, Claude models fall back to
+              Anthropic. "Expensive" shows models over ${EXPENSIVE} per 1M output tokens.
+            {/if}
           </p>
           <p>
             To protect sigmoid, your messages and the model you picked are logged to the owner's

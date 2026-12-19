@@ -3,7 +3,9 @@
   import iconAdd from '@ktibow/iconset-material-symbols/add-rounded';
   import iconApps from '@ktibow/iconset-material-symbols/apps';
   import iconClose from '@ktibow/iconset-material-symbols/close-rounded';
+  import iconHide from '@ktibow/iconset-material-symbols/tab-inactive-rounded';
   import { listApps, deleteApp, saveApp, getApp } from './apps';
+  import { cloak, cloaked } from './cloak';
 
   let { inline = false }: { inline?: boolean } = $props();
 
@@ -133,6 +135,11 @@
     <button title="Your apps" class:active={open} onclick={() => (pinned = !pinned)}>
       <Icon icon={iconApps} size={16} />
     </button>
+    {#if SIGMOID_STRICT && !cloaked}
+      <button title="Reopen in an about:blank tab" onclick={cloak}>
+        <Icon icon={iconHide} size={16} />
+      </button>
+    {/if}
   </nav>
 </div>
 
