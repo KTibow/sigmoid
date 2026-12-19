@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "SIGMOID-PROJECT-ID"
+  },
+  "targets": {
+    "SIGMOID-PROJECT-ID": {
+      "hosting": {
+        "full": ["SIGMOID-FULL-SITE"],
+        "strict": ["SIGMOID-STRICT-SITE"]
+      }
+    }
+  }
+}

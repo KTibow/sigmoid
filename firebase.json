@@ -1,0 +1,38 @@
+{
+  "hosting": [
+    {
+      "target": "full",
+      "public": "dist",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "cleanUrls": true,
+      "headers": [
+        {
+          "source": "/assets/**",
+          "headers": [
+            {
+              "key": "cache-control",
+              "value": "public, max-age=86400, stale-while-revalidate=31536000, immutable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "strict",
+      "public": "dist-strict",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "cleanUrls": true,
+      "headers": [
+        {
+          "source": "/assets/**",
+          "headers": [
+            {
+              "key": "cache-control",
+              "value": "public, max-age=86400, stale-while-revalidate=31536000, immutable"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

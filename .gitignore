@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-strict
+functions
+.env
+.scratch
+*.log
+screenshots
+__pycache__

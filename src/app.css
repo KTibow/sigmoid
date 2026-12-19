@@ -1,0 +1,68 @@
+@import '@unocss/reset/tailwind-v4' layer(base);
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/inter/opsz-italic.css';
+@import 'm3-svelte/etc/styles.css';
+@import 'm3-svelte/etc/recommended-styles.css';
+:root {
+  @apply --m3-body-large;
+  --m3-font: Inter Variable, system-ui;
+  background-color: var(--m3c-surface);
+  color: var(--m3c-on-surface);
+  box-sizing: border-box;
+  color-scheme: light dark;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+@function --m3-density(--size) {
+  result: var(--size);
+}
+:root {
+  color-scheme: light dark;
+}
+@layer tokens {
+  :root {
+    --m3c-surface: light-dark(#fcf8ff, #0d0c1c);
+    --m3c-surface-container-lowest: light-dark(#fff, #000);
+    --m3c-surface-container-low: light-dark(#f6f2ff, #121126);
+    --m3c-surface-container: light-dark(#f0ebff, #18172f);
+    --m3c-surface-container-high: light-dark(#e9e5ff, #1e1c38);
+    --m3c-surface-container-highest: light-dark(#e3dfff, #242242);
+    --m3c-on-surface: light-dark(#312f50, #e6e2ff);
+    --m3c-on-surface-variant: light-dark(#5e5b7f, #aaa7cf);
+    --m3c-outline: light-dark(#7a779d, #747197);
+    --m3c-outline-variant: light-dark(#b1aed6, #464467);
+    --m3c-inverse-surface: light-dark(#0c092a, #fcf8ff);
+    --m3c-inverse-on-surface: light-dark(#9d9ab0, #555366);
+    --m3c-primary: light-dark(#3820ca, #9891ff);
+    --m3c-on-primary: light-dark(#cecaff, #160074);
+    --m3c-primary-container: #4532d5;
+    --m3c-on-primary-container: #e3deff;
+    --m3c-inverse-primary: light-dark(#8981ff, #5343e3);
+    --m3c-secondary: light-dark(#5c5893, #9b97d7);
+    --m3c-on-secondary: light-dark(#fcf7ff, #1c1750);
+    --m3c-secondary-container: light-dark(#bfbafc, #2d2961);
+    --m3c-on-secondary-container: light-dark(#39356e, #aeaaea);
+    --m3c-tertiary: light-dark(#765c00, #ffd14e);
+    --m3c-on-tertiary: light-dark(#fff8ef, #5d4800);
+    --m3c-tertiary-container: #f5c211;
+    --m3c-on-tertiary-container: #523f00;
+    --m3c-error: light-dark(#b4273c, #ff6f7a);
+    --m3c-on-error: light-dark(#fff7f6, #49000e);
+    --m3c-error-container: light-dark(#fb5c6c, #910526);
+    --m3c-on-error-container: light-dark(#310007, #ffc1c2);
+    --m3c-shadow: #000;
+    --m3c-scrim: #000;
+    --m3c-on-on-primary: light-dark(#381fca, #9891ff);
+    --m3c-primary-container-subtle: light-dark(#dad6ff, #200096);
+    --m3c-on-primary-container-subtle: light-dark(#402bd0, #a6a0ff);
+    --m3c-secondary-container-subtle: light-dark(#dad6ff, #28245c);
+    --m3c-on-secondary-container-subtle: light-dark(#49467f, #a9a4e5);
+    --m3c-tertiary-container-subtle: light-dark(#ffd564, #382a00);
+    --m3c-on-tertiary-container-subtle: light-dark(#5f4a00, #d2a500);
+    --m3c-error-container-subtle: light-dark(#ffcecf, #600015);
+    --m3c-on-error-container-subtle: light-dark(#990f2c, #ff878e);
+  }
+}

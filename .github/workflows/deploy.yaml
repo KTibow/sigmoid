@@ -1,0 +1,37 @@
+name: Deploy
+on:
+  push:
+    branches:
+      - main
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up pnpm and Node
+        uses: pnpm/setup@v3
+        with:
+          version: latest
+          runtime: node@24
+          cache: true
+      - name: Build
+        run: pnpm build:all
+        env:
+          HACKCLUB_KEY: ${{ secrets.HACKCLUB_KEY }}
+          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+          OBSERVABILITY_URL: ${{ secrets.OBSERVABILITY_URL }}
+          OUTBOUND_AUTH: ${{ secrets.OUTBOUND_AUTH }}
+          # Origin(s) of the strict site, comma separated, e.g. https://SIGMOID-STRICT-SITE.web.app
+          STRICT_ORIGINS: ${{ secrets.STRICT_ORIGINS }}
+      - name: Firebase
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SIGMOID }}
+          channelId: live
+          projectId: SIGMOID-PROJECT-ID
+      - name: Monoserve
+        uses: KTibow/monoserve/deploy@main
+        with:
+          config-broker-url: 'https://config-broker.ktibow.workers.dev'
