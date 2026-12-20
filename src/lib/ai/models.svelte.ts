@@ -1,7 +1,9 @@
 import { getStorage } from 'monoidentity';
-import fetchModels from './models.remote';
+import models from 'virtual:models';
 import {
-  DEFAULT_MODEL,
+  CHAT_MODEL,
+  CODE_MODEL,
+  FALLBACK_MODEL,
   STRICT_DEFAULT_MODEL,
   isExpensive,
   isGLM,
@@ -12,44 +14,22 @@ import {
 
 const config = getStorage('config');
 
-export const catalog: { list?: ModelList; error?: string } = $state({});
-let loading: Promise<unknown> | undefined;
-/** When the list is fetched again: sooner while Hack Club is down */
-let staleAt = 0;
-export const loadModels = () => {
-  if (catalog.list && Date.now() > staleAt) loading = undefined;
-  return (loading ||= fetchModels()
-    .then((list) => {
-      catalog.list = list;
-      catalog.error = undefined;
-      staleAt = Date.now() + (list.hackclub ? 5 * 60 * 1000 : 45 * 1000);
-    })
-    .catch((e) => {
-      catalog.error = e instanceof Error ? e.message : String(e);
-      loading = undefined;
-    }));
-};
+/** Built with the site (scripts/models.ts), so there's a model on first load */
+export const catalog: { list: ModelList } = $state({ list: { hackclub: true, models } });
 
-/** Hack Club said the key is out for today: drop its routes until the list is fetched again */
+/** Where a request goes when Hack Club fails and its model has no Anthropic route */
+export const fallbackRoute = () =>
+  catalog.list.models.find((m) => m.id == FALLBACK_MODEL)?.routes.find((r) => r.via == 'anthropic');
+
+/** Hack Club said the key is out for today: skip it for a while */
 export const hackclubCapped = () => {
-  const list = catalog.list;
-  if (!list?.hackclub) return;
-  const models = list.models
-    .map((m) => ({ ...m, routes: m.routes.filter((r) => r.via != 'hackclub') }))
-    .filter((m) => m.routes.length);
-  catalog.list = { hackclub: false, models };
-  staleAt = Date.now() + 5 * 60 * 1000;
+  if (!catalog.list.hackclub) return;
+  catalog.list = { ...catalog.list, hackclub: false };
+  setTimeout(() => (catalog.list = { ...catalog.list, hackclub: true }), 5 * 60 * 1000);
 };
 
 /** Why there's no model to use, as the picker says it */
-export const noModel = () =>
-  catalog.error
-    ? 'Models unavailable'
-    : catalog.list
-      ? catalog.list.hackclub
-        ? 'No models'
-        : 'Hack Club is down'
-      : 'Loading';
+export const noModel = () => (catalog.list.hackclub ? 'No models' : 'Hack Club is down');
 
 /** Persisted picker settings */
 export const prefs = {
@@ -59,8 +39,9 @@ export const prefs = {
   set expensive(v: boolean) {
     config.expensive = v;
   },
-  get model(): string {
-    return (SIGMOID_STRICT ? config.strictModel : config.model) || defaultModel();
+  /** The saved pick, if any */
+  get model(): string | undefined {
+    return SIGMOID_STRICT ? config.strictModel : config.model;
   },
   set model(id: string) {
     if (SIGMOID_STRICT) config.strictModel = id;
@@ -68,10 +49,12 @@ export const prefs = {
   },
 };
 
-const defaultModel = () => (SIGMOID_STRICT ? STRICT_DEFAULT_MODEL : DEFAULT_MODEL);
+const defaultModel = (page: Page = 'chat') =>
+  SIGMOID_STRICT ? STRICT_DEFAULT_MODEL : page == 'code' ? CODE_MODEL : CHAT_MODEL;
 
-/** What the conversation needs from a model, as cosine's picker filtered on */
-export type Needs = { minContext?: number; useImageInput?: boolean };
+type Page = 'chat' | 'code';
+/** What the conversation needs from a model, as cosine's picker filtered on, and which page asks */
+export type Needs = { minContext?: number; useImageInput?: boolean; page?: Page };
 
 /**
  * Every model this site may use, given the Expensive toggle and what the conversation needs.
@@ -123,8 +106,7 @@ const find = (models: Model[], id: string) =>
 
 /** The model to use: the saved choice if it's still offered, else the default, else the best. */
 export const currentModel = (needs?: Needs): Model | undefined => {
-  const models = catalog.list?.models;
-  if (!models) return undefined;
-  const ok = allowed(models, prefs.expensive, needs);
-  return find(ok, prefs.model) || find(ok, defaultModel()) || rank(ok)[0]?.model;
+  const ok = allowed(catalog.list.models, prefs.expensive, needs);
+  const saved = prefs.model;
+  return (saved && find(ok, saved)) || find(ok, defaultModel(needs?.page)) || rank(ok)[0]?.model;
 };

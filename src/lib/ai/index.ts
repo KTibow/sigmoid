@@ -2,7 +2,7 @@ import { streamHackClub } from './openai';
 import { streamAnthropic } from './anthropic';
 import { errorText, type Chunk, type GenerateOptions, type Turn } from './types';
 import type { Route } from './catalog';
-import { hackclubCapped } from './models.svelte';
+import { fallbackRoute, hackclubCapped } from './models.svelte';
 
 export type { Chunk, GenerateOptions, Turn, Part } from './types';
 
@@ -39,6 +39,10 @@ export async function* generate(
   if (!SIGMOID_STRICT)
     for (const r of o.model.routes.filter((r) => r.via == 'anthropic'))
       routes.push({ hackclub: false, run: () => streamAnthropic(opts, r) });
+  // A model only Hack Club serves falls back to Claude, so a Hack Club outage doesn't stop chat
+  const fallback = fallbackRoute();
+  if (!SIGMOID_STRICT && fallback && !o.model.routes.some((r) => r.via == 'anthropic'))
+    routes.push({ hackclub: false, run: () => streamAnthropic(opts, fallback) });
   if (!routes.length) throw new Error('Hack Club is down');
 
   for (const [i, route] of routes.entries()) {

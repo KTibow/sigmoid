@@ -11,7 +11,7 @@
   import ModelPicker from '/lib/ModelPicker.svelte';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
-  import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
+  import { catalog, currentModel, noModel } from '/lib/ai/models.svelte';
   import { getApp, inject, listApps, newAppId, saveApp } from '/lib/apps';
   import introVideo from './intro.mp4';
   import introPoster from './intro.jpg';
@@ -255,9 +255,8 @@
     let full = '';
     let finished = false;
     try {
-      await loadModels();
-      const model = currentModel();
-      if (!catalog.list || !model) throw new Error(noModel());
+      const model = currentModel({ page: 'code' });
+      if (!model) throw new Error(noModel());
 
       const messages: Turn[] = [];
       if (html) {
@@ -495,7 +494,7 @@
         <Icon icon={iconCode} />
       </button>
     </div>
-    <ModelPicker inline />
+    <ModelPicker inline page="code" />
     {#if aborter}
       <button class="send m3-layer" title="Stop" onclick={() => aborter?.abort()}>
         <Icon icon={iconStop} />

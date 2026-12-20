@@ -7,6 +7,7 @@ import { functionsMixins } from 'vite-plugin-functions-mixins';
 import { build as rolldownBuild } from 'rolldown';
 import { globSync } from 'fs';
 import { obfuscateProxyMarks } from './scripts/proxy-marks';
+import { buildModels } from './scripts/models';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -51,6 +52,19 @@ const webServiceWorker = (): Plugin => {
   };
 };
 
+// The model list as `virtual:models`, fetched once per build (scripts/models.ts)
+const modelList = (): Plugin => {
+  let code: Promise<string> | undefined;
+  return {
+    name: 'sigmoid-models',
+    resolveId: (id) => (id == 'virtual:models' ? '\0virtual:models' : undefined),
+    load(id) {
+      if (id != '\0virtual:models') return;
+      return (code ||= buildModels().then((m) => `export default ${JSON.stringify(m)};`));
+    },
+  };
+};
+
 export default defineConfig(({ mode }) => {
   // monoserve reads env from the vite root (src/); keep .env at the repo root instead
   Object.assign(process.env, loadEnv(mode, process.cwd(), ''));
@@ -87,6 +101,7 @@ export default defineConfig(({ mode }) => {
       tokenShaker({ verbose: false }),
       functionsMixins({ deps: ['m3-svelte'] }),
       webServiceWorker(),
+      modelList(),
     ],
     define: {
       MONOIDENTITY_APP_ID: JSON.stringify('sigmoid'),

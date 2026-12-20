@@ -27,8 +27,8 @@ export async function* streamHackClub(o: GenerateOptions, routes: Route[]): Asyn
     max_tokens: o.maxTokens ?? 8000,
   };
   if (effort) body.reasoning_effort = effort;
-  const order = routes.flatMap((r) => (r.tag ? [r.tag] : []));
-  if (order.length) body.provider = { order, allow_fallbacks: false };
+  // Hack Club passes this to OpenRouter: its fastest endpoint, not its cheapest
+  body.provider = { sort: 'throughput' };
   if (o.search) body.tools = [{ type: 'openrouter:web_search' }];
 
   const res = await proxy({ url: HACKCLUB_URL, body }, { signal: o.signal });

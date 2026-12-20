@@ -2,7 +2,6 @@
   // Ported from cosine's ModelPicker, on sigmoid's Hack Club and Anthropic endpoints
   import {
     catalog,
-    loadModels,
     prefs,
     allowed,
     rank,
@@ -17,18 +16,17 @@
     minContext = 0,
     useImageInput = false,
     inline = false,
+    page,
   }: Needs & { inline?: boolean } = $props();
-
-  loadModels();
 
   let choosingSince: number | undefined = $state();
   let thinking: 'only' | 'exclude' | undefined = $state();
 
-  let needs = $derived({ minContext, useImageInput });
-  let model = $derived(catalog.list && currentModel(needs));
+  let needs = $derived({ minContext, useImageInput, page });
+  let model = $derived(currentModel(needs));
   let modelsDisplayed = $derived(
     rank(
-      (catalog.list ? allowed(catalog.list.models, prefs.expensive, needs) : []).filter(
+      allowed(catalog.list.models, prefs.expensive, needs).filter(
         (m) => thinking == undefined || m.thinking == (thinking == 'only'),
       ),
     ),

@@ -3,8 +3,6 @@ export type Route = {
   via: 'hackclub' | 'anthropic';
   /** Hack Club (OpenRouter) or Anthropic model id */
   id: string;
-  /** OpenRouter endpoint, for Hack Club */
-  tag?: string;
   effort?: string | null;
   /** USD per 1M output tokens */
   price?: number;
@@ -33,7 +31,10 @@ export type ModelList = { hackclub: boolean; models: Model[] };
 /** "Expensive" endpoints: over this many USD per 1M output tokens */
 export const EXPENSIVE = 20;
 
-export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.5';
+export const CHAT_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
+export const CODE_MODEL = CHAT_MODEL + ':thinking';
+/** Used through Anthropic when Hack Club is down */
+export const FALLBACK_MODEL = 'anthropic/claude-sonnet-5.5:thinking';
 export const STRICT_DEFAULT_MODEL = 'z-ai/glm-5.4';
 export const isGLM = (id: string) => /^z-ai\/glm-/.test(id);
 export const THINKING = ':thinking';

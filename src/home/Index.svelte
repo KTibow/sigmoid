@@ -12,7 +12,7 @@
   import ModelPicker from '/lib/ModelPicker.svelte';
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
-  import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
+  import { catalog, currentModel, noModel } from '/lib/ai/models.svelte';
   import type { AssistantMessage, Message } from '/lib/types';
 
   let messages: Message[] = $state([]);
@@ -60,9 +60,8 @@
       pending: true,
     }) as AssistantMessage;
     try {
-      await loadModels();
       const model = currentModel({ minContext, useImageInput });
-      if (!catalog.list || !model) throw new Error(noModel());
+      if (!model) throw new Error(noModel());
       const system = allPrompts[selectedPrompt] || undefined;
       for await (const chunk of generate({
         model,
