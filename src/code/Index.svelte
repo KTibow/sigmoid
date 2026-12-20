@@ -12,7 +12,9 @@
   import TextLoader from '/lib/TextLoader.svelte';
   import { generate, type Turn } from '/lib/ai';
   import { catalog, currentModel, loadModels, noModel } from '/lib/ai/models.svelte';
-  import { getApp, inject, newAppId, saveApp } from '/lib/apps';
+  import { getApp, inject, listApps, newAppId, saveApp } from '/lib/apps';
+  import introVideo from './intro.mp4';
+  import introPoster from './intro.jpg';
   import { isHotkey } from '/lib/focus';
   import { HOST, host, join, type Room } from '../../mp/dist/sigmoid.js';
   import { bindRoom, installRuntime, withRuntime } from '../runtime';
@@ -385,7 +387,19 @@
           {@attach (node) => node.focus()}
         />
       </div>
-      <Apps />
+      {#if listApps().length}
+        <Apps />
+      {:else}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video
+          class="intro"
+          src={introVideo}
+          poster={introPoster}
+          controls
+          preload="none"
+          playsinline
+        ></video>
+      {/if}
     </div>
   {:else if tab == 'output'}
     {#if html}
@@ -517,6 +531,14 @@
     > :global(:last-child) {
       margin-bottom: auto;
     }
+  }
+  .intro {
+    align-self: center;
+    width: 100%;
+    max-width: 48rem;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--m3-shape-large);
+    background-color: var(--m3c-surface-container-lowest);
   }
   .join {
     position: relative;
