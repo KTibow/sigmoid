@@ -81,15 +81,15 @@ async def main():
         print("strict chat:", last["path"], last["body"]["model"], "|", reply[:60].replace("\n", " "))
         assert last["body"]["model"].startswith("z-ai/glm-")
 
-        print("strict origin, Claude on Hack Club:", await q.eval(PROXY % (json.dumps(HC), body("anthropic/claude-sonnet-5.5"))))
-        print("strict origin, Anthropic:", await q.eval(PROXY % (json.dumps(AN), body("claude-sonnet-5-5"))))
+        print("strict origin, Claude on Hack Club:", await q.eval(PROXY % (json.dumps(HC), body("anthropic/claude-sonnet-5.6"))))
+        print("strict origin, Anthropic:", await q.eval(PROXY % (json.dumps(AN), body("claude-sonnet-5-6"))))
         print("strict origin, GLM:", await q.eval(PROXY % (json.dumps(HC), body("z-ai/glm-5.4"))))
 
         # full: no gate (last: in dev, the two servers share vite's dep cache, and the full one
         # optimizing deps first can stall the strict one's module loads)
         await p.goto(FULL + "/")
         assert await p.eval("!!document.querySelector('textarea') && !document.querySelector('.gate')")
-        print("full origin, Claude on Hack Club:", await p.eval(PROXY % (json.dumps(HC), body("anthropic/claude-sonnet-5.5"))))
+        print("full origin, Claude on Hack Club:", await p.eval(PROXY % (json.dumps(HC), body("anthropic/claude-sonnet-5.6"))))
 
 
 asyncio.run(main())

@@ -17,7 +17,7 @@ export type Route = {
 export type Model = {
   /** Hack Club model id, with ":thinking" for the Thinking variant */
   id: string;
-  /** "Claude Opus 5.5" or "Claude Opus 5.5 Thinking" */
+  /** "Claude Opus 5.6" or "Claude Opus 5.6 Thinking" */
   name: string;
   thinking: boolean;
   /** Singularity Index at this effort (unscored models get the lowest score) */
@@ -34,7 +34,7 @@ export const EXPENSIVE = 20;
 export const CHAT_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 export const CODE_MODEL = CHAT_MODEL + ':thinking';
 /** Used through Anthropic when Hack Club is down */
-export const FALLBACK_MODEL = 'anthropic/claude-sonnet-5.5:thinking';
+export const FALLBACK_MODEL = 'anthropic/claude-sonnet-5.6:thinking';
 export const STRICT_DEFAULT_MODEL = 'z-ai/glm-5.4';
 export const isGLM = (id: string) => /^z-ai\/glm-/.test(id);
 export const THINKING = ':thinking';
