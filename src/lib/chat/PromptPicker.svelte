@@ -1,4 +1,6 @@
 <script module lang="ts">
+  import { socraticTutor } from './socratic-tutor';
+
   export const allPrompts: Record<string, string> = {
     None: '',
     Concise: 'Be as concise as possible.',
@@ -7,6 +9,7 @@
       'Guide the user through any questions they ask by being socratic. You really want the user to figure this out themselves.',
     'Learn with details':
       'Guide the user through any questions they ask by giving them the larger picture, so they can build a mental model before finding the answers.',
+    'Socratic tutor': socraticTutor,
     Research: `You are now in deep research mode. Here's a guide:
 1. Research Loop
   a. Reflect on what you know and what you don't know
